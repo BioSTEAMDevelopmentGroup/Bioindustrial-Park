@@ -23,6 +23,7 @@ from .fermentation import create_sucrose_fermentation_system
 from .lipid_extraction import create_lipid_extraction_system
 from .. import units
 from .. import streams as s
+from .._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_oilcane_to_biodiesel_and_actag_1g',
@@ -31,11 +32,17 @@ __all__ = (
 
 @bst.SystemFactory(
     ID='acTAG_separation_sys',
-    ins=[dict(ID='lipid')],
+    ins=[s.acTAG_lipid_feed],
     outs=[dict(ID='acTAG'),
           dict(ID='TAG')],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_acTAG_separation_system(ins, outs):
+    """
+    Create a system that separates acetyl-diolein (acTAG) from triacylglycerol
+    (TAG) in lipid by two-stage crystallization and filtration.
+
+    """
     lipid, = ins
     acTAG, TAG = outs
     M1 = bst.Mixer('M1', (lipid, None))
@@ -68,10 +75,17 @@ def create_acTAG_separation_system(ins, outs):
     ID='oilcane_sys',
     ins=[s.oilcane],
     outs=[s.biodiesel, s.crude_glycerol, s.vinasse, s.acTAG],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_oilcane_to_biodiesel_and_actag_1g(
             ins, outs,
         ):
+    """
+    Create an oilcane biorefinery that ferments the juice to a microbial oil
+    rich in acetyl-diolein (acTAG), selling the acTAG and producing biodiesel
+    from the rest of the oil (1G only).
+
+    """
     oilcane, = ins
     biodiesel, crude_glycerol, vinasse, acTAG = outs
     
@@ -120,7 +134,7 @@ def create_oilcane_to_biodiesel_and_actag_1g(
     )
     fermentor = epdct['R301']
     fermentor.N = None
-    fermentor.V = 3785.4118
+    fermentor.V_max = 3785.4118
     fermentor.Nmin = 2
     fermentor.Nmax = 36
     product, condensate, vent = fermentation_sys.outs
@@ -144,7 +158,7 @@ def create_oilcane_to_biodiesel_and_actag_1g(
     )
     oil, cellmass, wastewater = post_fermentation_oil_separation_sys.outs
     
-    splitter = ledct['U404']
+    splitter = ledct['U403']
     splitter.lipid_recovery = 0.7
     @splitter.add_specification(run=True)
     def adjust_lipid_recovery():
@@ -186,9 +200,9 @@ def create_oilcane_to_biodiesel_and_actag_1g(
         recycle_process_water_streams=(condensate,),
         HXN_kwargs=dict(
             ID=900,
-            ignored=lambda: [u.E301, u.D601.boiler, u.D602.boiler, u.H601, 
+            ignored=lambda: [u.E301, u.D601.reboiler, u.D602.reboiler, u.H601, 
                              u.H602, u.H603, u.H604, oil_pretreatment_dct['F3'],
-                             acdct['C1'], acdct['C2'], ledct['F201']],
+                             acdct['C1'], acdct['C2']],
             Qmin=1e5,
             acceptable_energy_balance_error=0.01,
         ),

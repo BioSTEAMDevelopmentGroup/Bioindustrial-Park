@@ -16,6 +16,7 @@ from biorefineries.ethanol import (
 )
 from .ethanol import create_sugarcane_to_ethanol_system
 from ..fermentation import create_cane_to_combined_1_and_2g_fermentation
+from ..._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_sugarcane_to_ethanol_combined_1_and_2g',
@@ -25,8 +26,14 @@ __all__ = (
     ID='sugarcane_sys',
     ins=create_sugarcane_to_ethanol_system.ins[:1],
     outs=create_sugarcane_to_ethanol_system.outs[:1],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_sugarcane_to_ethanol_combined_1_and_2g(ins, outs, WWT_kwargs=None):
+    """
+    Create a sugarcane biorefinery that produces ethanol from both the juice
+    (1G) and the bagasse (2G).
+
+    """
     sugarcane, = ins
     ethanol, = outs
     cane_to_fermentation_sys = create_cane_to_combined_1_and_2g_fermentation('cane_to_fermentation_sys', ins=sugarcane)

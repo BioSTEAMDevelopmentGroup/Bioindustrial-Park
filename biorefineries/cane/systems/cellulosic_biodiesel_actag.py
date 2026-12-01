@@ -20,6 +20,7 @@ from .lipid_extraction import create_lipid_extraction_system
 from .biodiesel_actag import create_acTAG_separation_system
 from .. import units
 from .. import streams as s
+from .._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_oilcane_to_biodiesel_and_actag_combined_1_and_2g_post_fermentation_oil_separation',
@@ -29,8 +30,15 @@ __all__ = (
     ID='oilcane_sys',
     ins=[s.oilcane],
     outs=[s.biodiesel, s.crude_glycerol, s.acTAG],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_oilcane_to_biodiesel_and_actag_combined_1_and_2g_post_fermentation_oil_separation(ins, outs):
+    """
+    Create an oilcane biorefinery that ferments juice and bagasse (1G and 2G)
+    to a microbial oil rich in acetyl-diolein (acTAG), selling the acTAG and
+    producing biodiesel from the rest of the oil.
+
+    """
     oilcane, = ins
     biodiesel, crude_glycerol, acTAG = outs
     cofermentation = tmo.PRxn([
@@ -76,7 +84,7 @@ def create_oilcane_to_biodiesel_and_actag_combined_1_and_2g_post_fermentation_oi
     )
     oil, cellmass, wastewater = lipid_exctraction_sys.outs
     
-    splitter = ledct['U404']
+    splitter = ledct['U403']
     splitter.lipid_recovery = 0.7
     @splitter.add_specification(run=True)
     def adjust_lipid_recovery():
@@ -119,9 +127,9 @@ def create_oilcane_to_biodiesel_and_actag_combined_1_and_2g_post_fermentation_oi
         recycle_process_water_streams=(condensate,),
         HXN_kwargs=dict(
             ID=1000,
-            ignored=lambda: [u.D801.boiler, u.D802.boiler, u.H803, u.H802, 
+            ignored=lambda: [u.D801.reboiler, u.D802.reboiler, u.H803, u.H802, 
                              u.H801, u.H804, u.H806, u.H809, oil_pretreatment_dct['F3'],
-                             acdct['C1'], acdct['C2'], ledct['F201']],
+                             acdct['C1'], acdct['C2']],
             Qmin=1e3,
             acceptable_energy_balance_error=0.01,
         ),

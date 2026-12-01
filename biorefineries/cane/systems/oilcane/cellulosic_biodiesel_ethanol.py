@@ -21,6 +21,7 @@ from biorefineries.biodiesel import (
 from .biodiesel_ethanol import create_oilcane_to_biodiesel_and_ethanol_1g
 from ..fermentation import create_cane_to_combined_1_and_2g_fermentation
 from ..lipid_extraction import create_post_fermentation_oil_separation_system
+from ..._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_oilcane_to_biodiesel_and_ethanol_combined_1_and_2g_post_fermentation_oil_separation',
@@ -30,8 +31,15 @@ __all__ = (
     ID='oilcane_sys',
     ins=create_oilcane_to_biodiesel_and_ethanol_1g.ins,
     outs=create_oilcane_to_biodiesel_and_ethanol_1g.outs[:-1],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_oilcane_to_biodiesel_and_ethanol_combined_1_and_2g_post_fermentation_oil_separation(ins, outs, WWT_kwargs=None):
+    """
+    Create an oilcane biorefinery that produces ethanol from juice and bagasse
+    (1G and 2G) and biodiesel from the oil, which is recovered after
+    fermentation.
+
+    """
     oilcane, = ins
     ethanol, biodiesel, crude_glycerol = outs
     oilcane_to_fermentation_sys = create_cane_to_combined_1_and_2g_fermentation('oilcane_to_fermentation_sys', ins=oilcane)

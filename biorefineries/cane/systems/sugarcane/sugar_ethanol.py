@@ -12,6 +12,7 @@ from biorefineries.ethanol import (
 from ..fermentation import create_molasses_fermentation_system
 from ..juicing import create_feedstock_handling_system, create_juicing_system
 from ..sugar import create_sugar_crystallization_system
+from ..._chemicals import create_sugarcane_chemicals
 
 __all__ = (
     'create_sugarcane_to_sugar_and_molasses_system',
@@ -23,11 +24,17 @@ __all__ = (
 @SystemFactory(
     ID='sugarcane_sys', 
     ins=[s.sugarcane, s.H3PO4, s.lime, s.polymer], 
-    outs=[s.sugar, s.molasses, s.wastewater, s.emissions, s.ash_disposal]
+    outs=[s.sugar, s.molasses, s.wastewater, s.emissions, s.ash_disposal],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sugarcane_to_sugar_and_molasses_system(ins, outs, 
                                        use_area_convention=False,
                                        pellet_bagasse=None):
+    """
+    Create a sugarcane biorefinery that produces sugar and molasses, burning
+    the bagasse for steam and electricity.
+
+    """
     sugarcane, H3PO4, lime, polymer, = ins
     sugar, molasses, wastewater, emissions, ash_disposal = outs
     
@@ -69,14 +76,12 @@ def create_sugarcane_to_sugar_and_molasses_system(ins, outs,
     process_water_streams = (F.imbibition_water,
                              F.rvf_wash_water,
                              *makeup_water_streams)
-    makeup_water = bst.Stream('makeup_water', price=0.000254)
     CWP = bst.ChilledWaterPackage(500 if use_area_convention else 'CWP')
     PWC = bst.ProcessWaterCenter(500 if use_area_convention else 'PWC',
-                                   (bst.Stream(), makeup_water),
-                                   (),
-                                   None,
-                                   makeup_water_streams,
-                                   process_water_streams)
+                                 ins=['', 'makeup_RO_water', '', 'makeup_water'],
+                                 makeup_water_streams=makeup_water_streams,
+                                 process_water_streams=process_water_streams,
+                                 process_water_price=0.000254)
     HXN = bst.HeatExchangerNetwork(600 if use_area_convention else 'HXN')
     
     # if vinasse_to_wastewater:
@@ -94,9 +99,15 @@ def create_sugarcane_to_sugar_and_molasses_system(ins, outs,
 @SystemFactory(
     ID='sugarcane_sys', 
     ins=[s.sugarcane, s.H3PO4, s.lime, s.polymer], 
-    outs=[s.sugar, s.ethanol]
+    outs=[s.sugar, s.ethanol],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sugarcane_to_sugar_and_ethanol_system(ins, outs):
+    """
+    Create a sugarcane biorefinery that produces sugar and ethanol (from the
+    fermentation of molasses).
+
+    """
     sugar, ethanol = outs
     sugar_and_molasses_sys = create_sugarcane_to_sugar_and_molasses_system(ins=ins, outs=[sugar], mockup=True)
     sugar, molasses, wastewater, emissions, ash_disposal = sugar_and_molasses_sys.outs

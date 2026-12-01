@@ -210,9 +210,13 @@ class OleinCrystallizer(bst.BatchCrystallizer):
         net_solid_flow = solid_flows.sum()
         net_melt_flow = melt_flows.sum()
         total = net_solid_flow + net_melt_flow
+        outlet.empty()
+        if not total: # Nothing to crystallize
+            outlet.imol['l'] = feed.mol
+            outlet.T = self.T
+            return
         minimum_melt_purity = net_melt_flow / total
         minimum_solid_purity = net_solid_flow / total
-        outlet.empty()
         if solid_purity < minimum_solid_purity:
             outlet.imol['s'] = feed.mol
         elif melt_purity < minimum_melt_purity:

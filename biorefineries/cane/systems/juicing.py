@@ -11,6 +11,7 @@ from .bagasse import (
     create_bagasse_pelleting_system,
 )
 from .. import streams as s
+from .._chemicals import create_sugarcane_chemicals
 
 __all__ = (
     'create_feedstock_handling_system',
@@ -22,9 +23,15 @@ __all__ = (
 @SystemFactory(
     ID='feedstock_handling_sys',
     ins=[s.sugarcane],
-    outs=[s.shredded_cane]
+    outs=[s.shredded_cane],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_feedstock_handling_system(ins, outs):
+    """
+    Create a system that conveys cane, removes metals with a magnetic
+    separator, and shreds the cane before juicing.
+
+    """
     sugarcane, = ins
     shreaded_cane, = outs
     U101 = bst.ConveyingBelt('U101', sugarcane)
@@ -34,10 +41,16 @@ def create_feedstock_handling_system(ins, outs):
 @SystemFactory(
     ID='juicing_sys',
     ins=[s.sugarcane],
-    outs=[s.untreated_juice, s.bagasse]
+    outs=[s.untreated_juice, s.bagasse],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_juicing_system_without_treatment(ins, outs, pellet_bagasse=None,
                                             dry_bagasse=None):
+    """
+    Create a system that extracts juice from cane by milling with imbibition
+    water, separating the bagasse (no juice treatment).
+
+    """
     if pellet_bagasse is None: pellet_bagasse = False
     if dry_bagasse is None: dry_bagasse = False
     
@@ -102,12 +115,18 @@ def create_juicing_system_without_treatment(ins, outs, pellet_bagasse=None,
 @SystemFactory(
     ID='juicing_sys',
     ins=[s.sugarcane, s.H3PO4, s.lime, s.polymer],
-    outs=[s.clarified_juice, s.bagasse, s.filter_cake]
+    outs=[s.clarified_juice, s.bagasse, s.filter_cake],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_juicing_system_up_to_clarification(ins, outs, pellet_bagasse=None,
                                               dry_bagasse=None):
     
     ### Streams ###
+    """
+    Create a system that extracts juice from cane and clarifies it with
+    phosphoric acid, lime, and flocculant, separating bagasse and filter cake.
+
+    """
     sugarcane, H3PO4, lime, polymer = ins
     clarified_juice, bagasse, filter_cake = outs
     
@@ -203,9 +222,15 @@ def create_juicing_system_up_to_clarification(ins, outs, pellet_bagasse=None,
 @SystemFactory(
     ID='juicing_sys',
     ins=[s.sugarcane, s.H3PO4, s.lime, s.polymer],
-    outs=[s.screened_juice, s.bagasse, s.fiber_fines]
+    outs=[s.screened_juice, s.bagasse, s.fiber_fines],
+    fthermo=create_sugarcane_chemicals,
 )          
 def create_juicing_system(ins, outs, pellet_bagasse=None, dry_bagasse=None):
+    """
+    Create a system that extracts, clarifies, and screens juice from cane,
+    separating bagasse and fiber fines.
+
+    """
     screened_juice, bagasse, fiber_fines = outs
     sys = create_juicing_system_up_to_clarification(
         None, ins, ['', bagasse],

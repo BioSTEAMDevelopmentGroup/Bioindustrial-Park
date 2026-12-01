@@ -11,6 +11,7 @@ from .juicing import (
     create_juicing_system,
 )
 from .. import streams as s
+from .._chemicals import create_cellulosic_oilcane_chemicals
 
 
 @SystemFactory(
@@ -18,6 +19,7 @@ from .. import streams as s
     ins=[s.cane],
     outs=[s.juice, s.hydrolysate, s.pretreatment_wastewater,
           s.fiber_fines, s.bagasse_to_boiler],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_cane_combined_1_and_2g_pretreatment(ins, outs,
         feedstock_handling_area=None,
@@ -26,8 +28,9 @@ def create_cane_combined_1_and_2g_pretreatment(ins, outs,
         bagasse_splitter=None,
     ):
     """
-    Create a system that produces juice and hydrolysate from cane.
-    
+    Create a system that produces juice and hydrolysate from cane by juicing
+    and hot water pretreatment of the bagasse.
+
     """
     oilcane, = ins
     juice, hydrolysate, pretreatment_wastewater, fiber_fines, bagasse_to_boiler = outs

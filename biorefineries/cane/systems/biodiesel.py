@@ -24,6 +24,7 @@ from .lipid_extraction import create_lipid_extraction_system
 from ..data import microbial_oil_baseline as perf
 from .. import units
 from .. import streams as s
+from .._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_oilcane_to_biodiesel_1g',
@@ -33,10 +34,16 @@ __all__ = (
     ID='oilcane_sys',
     ins=[s.oilcane],
     outs=[s.biodiesel, s.crude_glycerol, s.vinasse],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_oilcane_to_biodiesel_1g(
             ins, outs, fed_batch=True, WWT_kwargs=None,
         ):
+    """
+    Create an oilcane biorefinery that ferments the juice to microbial oil and
+    produces biodiesel from both the cane oil and the microbial oil (1G only).
+
+    """
     oilcane, = ins
     biodiesel, crude_glycerol, vinasse = outs
     

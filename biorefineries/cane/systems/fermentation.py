@@ -12,6 +12,7 @@ from biorefineries.cellulosic import create_cellulosic_fermentation_system, add_
 from warnings import warn
 from .. import streams as s
 from .. import units
+from .._chemicals import create_cellulosic_oilcane_chemicals, create_sugarcane_chemicals
 
 __all__ = (
     'create_sucrose_fermentation_system',
@@ -22,6 +23,7 @@ __all__ = (
     ID='sucrose_fermentation_sys',
     ins=[s.screened_juice],
     outs=[s.beer, s.evaporator_condensate, s.vent],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sucrose_fermentation_system(ins, outs,
         scrubber=None, product_group=None, Fermentor=None, titer=None,
@@ -33,6 +35,11 @@ def create_sucrose_fermentation_system(ins, outs,
     # Note: defaults to no seed train with yeast recycle.
     # If seed train is given, no yeast is recycled.
     # if SeedTrain or seed_train_reaction: raise NotImplementedError
+    """
+    Create a system that ferments the sugars in juice (e.g., to ethanol) after
+    concentrating the juice by evaporation.
+
+    """
     screened_juice, = ins
     beer, evaporator_condensate, vent = outs
     if titer is None: titer = 117.0056 # g / L
@@ -284,6 +291,7 @@ def create_sucrose_fermentation_system(ins, outs,
     ins=[s.cane],
     outs=[s.vent, s.beer, s.lignin, s.condensate, s.pretreatment_wastewater,
           s.fiber_fines, s.bagasse_to_boiler],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_cane_to_combined_1_and_2g_fermentation(
         ins, outs, titer=None, productivity=None, product_group=None,
@@ -301,9 +309,9 @@ def create_cane_to_combined_1_and_2g_fermentation(
         prepend_vent=None,
     ):
     """
-    Create a system that produces crude oil and a fermentation-derived product 
-    (without purification).
-    
+    Create a system that ferments both the juice (1G) and the hydrolyzed
+    bagasse (2G) of cane, producing a beer and lignin.
+
     """
     oilcane, = ins
     vent, beer, lignin, condensate, pretreatment_wastewater, fiber_fines, bagasse_to_boiler = outs
@@ -521,10 +529,15 @@ def create_cane_to_combined_1_and_2g_fermentation(
     
 @SystemFactory(
     ID='molasses_fermentation_sys',
-    ins=[s.molasses],
+    ins=[s.molasses_feed],
     outs=[s.beer],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_molasses_fermentation_system(ins, outs):
+    """
+    Create a system that ferments molasses to beer.
+
+    """
     molasses, = ins
     beer, = outs
     MY = bst.Mixer(500, [molasses, 'dilution_water'])

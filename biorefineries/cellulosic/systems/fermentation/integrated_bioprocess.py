@@ -9,6 +9,7 @@ import biosteam as bst
 from thermosteam import Stream
 from biorefineries.cellulosic import units
 from biorefineries.cellulosic import streams as s
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -17,8 +18,9 @@ __all__ = (
 
 @bst.SystemFactory(
     ID='cofermentation_sys',
-    ins=[s.slurry, s.DAP, s.CSL],
+    ins=[s.slurry_feed, s.DAP, s.CSL],
     outs=[s.vent, s.beer],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_integrated_bioprocess_saccharification_and_cofermentation_system(
         ins, outs, SaccharificationAndCoFermentation=None, SeedTrain=None,
@@ -29,9 +31,9 @@ def create_integrated_bioprocess_saccharification_and_cofermentation_system(
         add_nutrients=True,
     ):
     """
-    Create an integrated system that performs saccharification and co-fermentation 
-    in the same tanks.
-    
+    Create an integrated system that performs saccharification and co-
+    fermentation in the same tanks.
+
     """
     slurry, DAP, CSL = ins
     vent, beer = outs

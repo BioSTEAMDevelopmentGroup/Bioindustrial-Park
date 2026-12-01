@@ -7,6 +7,7 @@ import biosteam as bst
 import flexsolve as flx
 from .. import streams as s
 from biosteam import SystemFactory
+from .._chemicals import create_sugarcane_chemicals
 
 __all__ = (
     'create_sugar_crystallization_system',
@@ -15,13 +16,19 @@ __all__ = (
 @SystemFactory(
     ID='sugar_crystallization_sys',
     ins=[s.screened_juice, s.lime, s.H3PO4, s.polymer],
-    outs=[s.sugar, s.molasses]
+    outs=[s.sugar, s.molasses],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sugar_crystallization_system(ins, outs):
     # TODO: Add conveyors, storage tanks, packing, sugar remelter
     # https://www.researchgate.net/profile/Maciej-Starzak/publication/311206128_Mass_and_Energy_Balance_Modelling_of_a_Sugar_Mill_A_comparison_of_MATLABR_and_SUGARS_simulations/links/583f240308ae2d217557dcd8/Mass-and-Energy-Balance-Modelling-of-a-Sugar-Mill-A-comparison-of-MATLABR-and-SUGARS-simulations.pdf?origin=publication_detail
     # https://www3.epa.gov/ttn/chief/ap42/ch09/final/c9s10-1a.pdf
     # http://sugartech.co.za/verticalcrystalliser/index.php
+    """
+    Create a system that produces crystalline sugar and molasses from screened
+    juice through evaporation, crystallization, and centrifugation.
+
+    """
     screened_juice, lime, H3PO4, polymer = ins
     sugar, molasses, = outs
     

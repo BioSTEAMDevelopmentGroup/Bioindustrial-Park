@@ -30,3 +30,17 @@ lipid = stream_kwargs('lipid')
 lipid_wash_water = stream_kwargs('lipid_wash_water')
 washed_lipid = stream_kwargs('washed_lipid')
 spent_wash_water = stream_kwargs('spent_wash_water')
+
+# %% Default inlets for system factories that start mid-process
+# (composition of crude microbial oil from the oilcane biorefinery)
+
+lipid_feed = stream_kwargs(
+    'lipid',
+    Water=510.1,
+    PL=70.18,
+    FFA=185.6,
+    DAG=7.875,
+    TAG=4195.0,
+    units='kg/hr',
+    T=343.15,
+)

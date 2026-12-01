@@ -6,6 +6,7 @@ import biosteam as bst
 from thermosteam import Stream
 import thermosteam.reaction as rxn
 from biorefineries.cellulosic import streams as s
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 __all__ = (
     'create_ammonia_fiber_expansion_pretreatment_system',
@@ -15,6 +16,7 @@ __all__ = (
     ID='AFEX_pretreatment_sys',
     ins=[s.switchgrass, s.ammonia], # Price of switchgrass, table 4, Madhu Khanna et al. (Costs of producing miscanthus and switchgrass for bioenergy in Illinois);  https://www.sciencedirect.com/science/article/pii/S096195340700205X?casa_token=KfYfzJtDwv0AAAAA:OqeJmpofk1kIgFk2DcUvXNG35qYwlWvPKZ7ENI3R6RUKeoahiTDpOhhd_mpLtRthTGuXJKDzMOc
     outs=[dict(ID='pretreated_biomass'),],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_ammonia_fiber_expansion_pretreatment_system(
         ins, outs,
@@ -25,6 +27,11 @@ def create_ammonia_fiber_expansion_pretreatment_system(
         pretreatment_reactions=None,
         neutralize=True,
     ):
+    """
+    Create a system that pretreats lignocellulosic biomass by ammonia fiber
+    expansion (AFEX).
+
+    """
     feedstock, ammonia = ins
     pretreated_biomass, = outs
     warm_process_water = Stream('warm_process_water',

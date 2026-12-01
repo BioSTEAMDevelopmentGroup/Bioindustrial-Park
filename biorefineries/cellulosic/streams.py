@@ -87,3 +87,62 @@ nanofilter_retentate = stream_kwargs('nanofilter_retentate')
 pretreatment_wastewater = stream_kwargs('pretreatment_wastewater')
 juice = stream_kwargs('juice')
 hydrolysate = stream_kwargs('hydrolysate')
+
+# %% Default inlets for system factories that start mid-process
+# (compositions from simulating the default upstream system)
+
+pretreated_biomass_feed = stream_kwargs(
+    'pretreated_biomass',
+    Water=304000.0,
+    AceticAcid=1366.0,
+    Furfural=416.3,
+    NH3=17.03,
+    AmmoniumSulfate=2420.0,
+    HMF=309.4,
+    Glucose=3586.0,
+    Xylose=16830.0,
+    Extract=12350.0,
+    Ash=4155.0,
+    Lignin=12620.0,
+    SolubleLignin=664.1,
+    GlucoseOligomer=88.5,
+    GalactoseOligomer=2.893,
+    MannoseOligomer=1.517,
+    XyloseOligomer=394.9,
+    Protein=2613.0,
+    Glucan=26400.0,
+    Xylan=427.9,
+    Arabinan=2006.0,
+    Mannan=502.7,
+    Galactan=117.3,
+    units='kg/hr',
+    T=374.41,
+)
+slurry_feed = stream_kwargs(
+    'slurry',
+    Water=341100.0,
+    AceticAcid=1366.0,
+    Furfural=416.3,
+    NH3=17.03,
+    AmmoniumSulfate=2420.0,
+    HMF=309.4,
+    Glucose=3586.0,
+    Xylose=16830.0,
+    Extract=12350.0,
+    Ash=4155.0,
+    Lignin=12620.0,
+    SolubleLignin=664.1,
+    GlucoseOligomer=88.5,
+    GalactoseOligomer=2.893,
+    MannoseOligomer=1.517,
+    XyloseOligomer=394.9,
+    Protein=2613.0,
+    Glucan=26400.0,
+    Xylan=427.9,
+    Arabinan=2006.0,
+    Mannan=502.7,
+    Galactan=117.3,
+    Cellulase=633.6,
+    units='kg/hr',
+    T=321.15,
+)

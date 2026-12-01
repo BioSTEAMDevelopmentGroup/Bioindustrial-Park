@@ -12,6 +12,7 @@ import biosteam as bst
 from biosteam import main_flowsheet as f
 from biosteam import SystemFactory
 from .. import streams as s
+from .._chemicals import create_oilcane_chemicals
 from biorefineries.biodiesel import (
     create_lipid_wash_system,
     create_transesterification_and_biodiesel_separation_system,
@@ -40,9 +41,15 @@ __all__ = (
           s.lipid,
           s.bagasse,
           s.fiber_fines,
-          s.spent_oil_wash_water]
+          s.spent_oil_wash_water],
+    fthermo=create_oilcane_chemicals,
 )
 def create_juicing_and_lipid_extraction_system(ins, outs, pellet_bagasse=None):
+    """
+    Create a system that extracts juice and lipid from lipidcane, with the
+    lipid separated from the juice and washed.
+
+    """
     lipidcane, H3PO4, lime, polymer = ins
     screened_juice, lipid, bagasse, fiber_fines, spent_oil_wash_water = outs
     juicing_sys = create_juicing_system_up_to_clarification(
@@ -98,10 +105,16 @@ def create_juicing_and_lipid_extraction_system(ins, outs, pellet_bagasse=None):
           s.crude_glycerol,
           s.wastewater,
           s.emissions,
-          s.ash_disposal]
+          s.ash_disposal],
+    fthermo=create_oilcane_chemicals,
 )
 def create_lipidcane_to_biodiesel_and_conventional_ethanol_system(ins, outs):
     
+    """
+    Create a lipidcane biorefinery that produces biodiesel from the cane oil
+    and ethanol from the juice (conventional, 1G only).
+
+    """
     lipidcane, H3PO4, lime, polymer, denaturant = ins
     ethanol, biodiesel, crude_glycerol, wastewater, emissions, ash_disposal = outs
     

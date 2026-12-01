@@ -11,6 +11,7 @@ from biorefineries.cellulosic import chemicals as c
 from biorefineries.cellulosic import streams as s
 from biorefineries.cellulosic import units
 import numpy as np
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 __all__ = (
     'create_saccharification_system',
@@ -18,10 +19,11 @@ __all__ = (
 
 @bst.SystemFactory(
     ID='saccharification_sys',
-    ins=[s.pretreated_biomass,
+    ins=[s.pretreated_biomass_feed,
          s.cellulase,
          s.saccharification_water],
     outs=[s.slurry],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_saccharification_system(
         ins, outs, solids_loading=None, 
@@ -32,6 +34,11 @@ def create_saccharification_system(
         Saccharification=None,
         saccharification_reactions=None,
     ):
+    """
+    Create a system that mixes pretreated biomass with cellulase and water and
+    partially hydrolyzes it to sugars (continuous presaccharification).
+
+    """
     pretreated_biomass, cellulase, saccharification_water = ins
     slurry, = outs
     if nonsolids is None: nonsolids = c.default_nonsolids

@@ -5,6 +5,7 @@
 import biosteam as bst
 from biosteam import SystemFactory
 from .. import streams as s
+from .._chemicals import create_sugarcane_chemicals
 
 __all__ = (
     'create_bagasse_drying_system',
@@ -14,10 +15,15 @@ __all__ = (
 
 @SystemFactory(
     ID='bagasse_pelleting_sys',
-    ins=[s.bagasse],
-    outs=[s.bagasse_pellets]
+    ins=[s.bagasse_feed],
+    outs=[s.bagasse_pellets],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_bagasse_pelleting_system(ins, outs):
+    """
+    Create a system that dries, mills, and pellets bagasse.
+
+    """
     bagasse, = ins
     bagasse_pellets, = outs
     U401 = bst.HammerMill('U401', bagasse)
@@ -34,10 +40,15 @@ def create_bagasse_pelleting_system(ins, outs):
 
 @SystemFactory(
     ID='bagasse_drying_sys',
-    ins=[s.bagasse],
-    outs=['dried_bagasse']
+    ins=[s.bagasse_feed],
+    outs=['dried_bagasse'],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_bagasse_drying_system(ins, outs, utility_agent='Steam'):
+    """
+    Create a system that dries bagasse in a drum dryer.
+
+    """
     U402 = bst.DrumDryer('U402', 
         (ins[0], 'dryer_air', 'dryer_natural_gas'), 
         ('', 'dryer_outlet_air', 'dryer_emissions'),

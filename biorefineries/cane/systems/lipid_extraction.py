@@ -12,6 +12,7 @@ import numpy as np
 import biosteam as bst
 from biosteam import SystemFactory
 from .. import streams as s
+from .._chemicals import create_cellulosic_oilcane_chemicals, create_oilcane_chemicals
 
 from biorefineries.biodiesel import (
     create_lipid_wash_system,
@@ -23,17 +24,23 @@ __all__ = (
 
 @SystemFactory(
     ID='lipid_extraction_sys',
-    ins=[s.fermentation_effluent],
+    ins=[s.fermentation_effluent_feed],
     outs=[s.lipid, s.cellmass, s.wastewater],
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_lipid_extraction_system(ins, outs):
+    """
+    Create a system that recovers microbial lipid (oil) from fermentation
+    effluent by centrifugation, drying, and pressing the cell mass.
+
+    """
     fermentation_effluent, = ins
     lipid, cellmass, wastewater, = outs
     U401 = bst.SolidLiquidsSplitCentrifuge('U401',
         ins=fermentation_effluent,
         outs=['', '', ''],
         aqueous_split=1,
-        solids_split=dict(Oil=1, cellmass=1),
+        solids_split=dict(Lipid=1, cellmass=1),
         moisture_content=0.4,
     )
     U402 = bst.DrumDryer('U402', 
@@ -52,12 +59,18 @@ def create_lipid_extraction_system(ins, outs):
 
 @SystemFactory(
     ID='post_fermentation_oil_separation_sys',
-    ins=[s.stillage],
+    ins=[s.stillage_feed],
     outs=[s.lipid, s.wastewater, s.evaporator_condensate], 
+    fthermo=create_oilcane_chemicals,
 )
 def create_post_fermentation_oil_separation_system(ins, outs, wastewater_concentration=None,
                                                    target_oil_and_solids_content=60, 
                                                    separate_cellmass=False):
+    """
+    Create a system that recovers oil from stillage by evaporation and
+    centrifugation.
+
+    """
     lipid, wastewater, evaporator_condensate = outs
     if separate_cellmass:     
         cellmass = bst.Stream('cellmass')

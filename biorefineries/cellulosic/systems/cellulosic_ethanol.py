@@ -12,6 +12,7 @@ from .fermentation import create_cellulosic_fermentation_system
 from biorefineries.ethanol import create_ethanol_purification_system
 from biorefineries.cellulosic import streams as s
 from biorefineries.cellulosic import units
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -84,12 +85,19 @@ def create_facilities(
     ins=[*create_dilute_acid_pretreatment_system.ins,
           s.denaturant],
     outs=[s.ethanol],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_cellulosic_ethanol_system(
         ins, outs,
         include_blowdown_recycle=None,
         WWT_kwargs=None,
     ):
+    """
+    Create a cellulosic biorefinery that produces ethanol from lignocellulosic
+    biomass (corn stover by default) through dilute acid pretreatment,
+    enzymatic hydrolysis, and co-fermentation.
+
+    """
     feedstock, sulfuric_acid, ammonia, denaturant = ins
     ethanol, = outs
     U101 = units.FeedStockHandling('U101', feedstock)

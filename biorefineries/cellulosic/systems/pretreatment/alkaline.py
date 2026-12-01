@@ -6,6 +6,7 @@ import biosteam as bst
 from thermosteam import Stream
 from biorefineries.cellulosic import units
 from biorefineries.cellulosic import streams as s
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -16,6 +17,7 @@ __all__ = (
     ID='Alkaline_pretreatment_sys',
     ins=[s.switchgrass, s.NaOH], 
     outs=[s.pretreated_biomass, s.nanofilter_retentate],
+    fthermo=create_cellulosic_ethanol_chemicals,
 ) # DOI: 10.1002/bbb.2054; Biofuels, Bioprod. Bioref. (2019)
 def create_alkaline_pretreatment_system(
         ins, outs,
@@ -26,6 +28,11 @@ def create_alkaline_pretreatment_system(
         pretreatment_reactions=None,
     ):
     
+    """
+    Create a system that pretreats lignocellulosic biomass with caustic (NaOH)
+    and concentrates the hydrolysate by nanofiltration.
+
+    """
     feedstock, NaOH = ins
     pretreated_biomass, nanofilter_retentate = outs
     warm_process_water = Stream('warm_process_water',

@@ -6,6 +6,7 @@ import biosteam as bst
 from thermosteam import Stream
 from biorefineries.cellulosic import streams as s
 from biorefineries.cellulosic import units
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -17,6 +18,7 @@ __all__ = (
     ins=[s.cornstover],
     outs=[s.pretreated_biomass,
           s.pretreatment_wastewater],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_hot_water_pretreatment_system(
         ins, outs,
@@ -27,6 +29,10 @@ def create_hot_water_pretreatment_system(
         T_pretreatment_reactor=273.15 + 130.
     ):
     
+    """
+    Create a system that pretreats lignocellulosic biomass with hot water.
+
+    """
     feedstock, = ins
     pretreated_biomass, pretreatment_wastewater = outs
     

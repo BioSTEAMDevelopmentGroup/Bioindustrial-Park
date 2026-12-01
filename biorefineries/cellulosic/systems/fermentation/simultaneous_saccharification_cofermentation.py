@@ -6,6 +6,7 @@ import biosteam as bst
 from thermosteam import Stream
 from biorefineries.cellulosic import streams as s
 from biorefineries.cellulosic import units
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -14,8 +15,9 @@ __all__ = (
 
 @bst.SystemFactory(
     ID='cofermentation_sys',
-    ins=[s.slurry, s.DAP, s.CSL],
+    ins=[s.slurry_feed, s.DAP, s.CSL],
     outs=[s.vent, s.beer],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_simultaneous_saccharification_and_cofermentation_system(
         ins, outs, SimultaneousSaccharificationAndCoFermentation=None, SeedTrain=None,
@@ -26,9 +28,9 @@ def create_simultaneous_saccharification_and_cofermentation_system(
         add_nutrients=True,
     ):
     """
-    Create an integrated system that performs saccharification and co-fermentation 
-    at the same time.
-    
+    Create an integrated system that performs saccharification and co-
+    fermentation at the same time.
+
     """
     slurry, DAP, CSL = ins
     vent, beer = outs
@@ -79,12 +81,11 @@ def create_simultaneous_saccharification_and_cofermentation_system(
             DAP1.imass['DAP'] = 0.67 * feed.F_vol
             R302._run()
     
-    R302.specification = adjust_CSL_and_DAP_feed_to_seed_train
     T301 = units.SeedHoldTank('T301', R302-1)
     R303 = SimultaneousSaccharificationAndCoFermentation(
         'R303', (S303-1, T301-0, *nutrients_2), 
         saccharification=saccharification_reactions,
-        cofermentaion=cofermentaion_reactions,
+        cofermentation=cofermentaion_reactions,
     )
     if add_nutrients:
         @R303.add_specification(run=True)
@@ -115,7 +116,7 @@ def create_simultaneous_saccharification_and_cofermentation_system(
             stripping_water, vent = D401.ins
             stripping_water.mol[:] = stripping_water_over_vent * vent.F_mass
             D401._run()
-        D401.specification = update_stripping_water
+        D401.add_specification(update_stripping_water)
     elif has_vent:
         M304 = bst.Mixer('M304', (R302-0, R303-0), vent)
         R303-1-T302

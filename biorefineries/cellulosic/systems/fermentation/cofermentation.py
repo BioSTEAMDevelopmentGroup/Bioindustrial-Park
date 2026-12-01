@@ -9,6 +9,7 @@ import biosteam as bst
 from thermosteam import Stream
 from biorefineries.cellulosic import units
 from biorefineries.cellulosic import streams as s
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 
 __all__ = (
@@ -17,8 +18,9 @@ __all__ = (
 
 @bst.SystemFactory(
     ID='cofermentation_sys',
-    ins=[s.slurry, s.DAP, s.CSL],
+    ins=[s.slurry_feed, s.DAP, s.CSL],
     outs=[s.vent, s.beer, s.lignin],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_cofermentation_system(
         ins, outs, CoFermentation=None, SeedTrain=None,
@@ -30,7 +32,7 @@ def create_cofermentation_system(
     """
     Create co-fermentation system that includes a pressure filter to separate
     lignin before fermentation.
-    
+
     """
     slurry, DAP, CSL = ins
     vent, beer, lignin = outs

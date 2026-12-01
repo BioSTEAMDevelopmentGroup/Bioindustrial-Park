@@ -22,6 +22,7 @@ from . import units
 from . import streams as s
 import numpy as np
 from biosteam import SystemFactory
+from ._chemicals import create_biodiesel_chemicals
 
 __all__ = (
     'create_lipid_wash_system',
@@ -31,10 +32,15 @@ __all__ = (
 
 @SystemFactory(
     ID='lipid_wash_sys',
-    ins=[s.lipid, s.lipid_wash_water],
-    outs=[s.washed_lipid, s.spent_wash_water]
+    ins=[s.lipid_feed, s.lipid_wash_water],
+    outs=[s.washed_lipid, s.spent_wash_water],
+    fthermo=create_biodiesel_chemicals,
 )
 def create_lipid_wash_system(ins, outs):  
+    """
+    Create a system that washes lipid with water to remove impurities.
+
+    """
     lipid, lipid_wash_water = ins
     washed_lipid, spent_wash_water = outs
     
@@ -74,9 +80,15 @@ def create_lipid_wash_system(ins, outs):
 @SystemFactory(
     ID="lipid_pretreatment_sys",
     ins=[s.crude_vegetable_oil, s.acetone, s.pure_glycerine],
-    outs=[s.degummed_oil, s.polar_lipids, s.wastewater]
+    outs=[s.degummed_oil, s.polar_lipids, s.wastewater],
+    fthermo=create_biodiesel_chemicals,
 )
 def create_lipid_pretreatment_system(ins, outs):
+    """
+    Create a system that degums crude vegetable oil (removing polar lipids) and
+    converts free fatty acids to glycerides by glycerolysis.
+
+    """
     crude_vegetable_oil, acetone, pure_glycerine = ins
     degummed_oil, polar_lipids, wastewater = outs
     
@@ -151,13 +163,19 @@ def create_lipid_pretreatment_system(ins, outs):
 @SystemFactory(
     ID="transesterification_and_biodiesel_separation_sys",
     ins=[s.vegetable_oil],
-    outs=[s.biodiesel, s.crude_glycerol, s.wastewater]
+    outs=[s.biodiesel, s.crude_glycerol, s.wastewater],
+    fthermo=create_biodiesel_chemicals,
 )
 def create_transesterification_and_biodiesel_separation_system(ins, outs,
         transesterification_reactions=None,
     ):
     ### Streams ###
     
+    """
+    Create a system that produces biodiesel by transesterification of vegetable
+    oil with methanol, and purifies the biodiesel and crude glycerol.
+
+    """
     oil, = ins
     biodiesel, crude_glycerol, wastewater = outs
     

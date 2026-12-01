@@ -14,6 +14,7 @@ from .integrated_bioprocess import create_integrated_bioprocess_saccharification
 from .cofermentation import create_cofermentation_system
 from .saccharification import create_saccharification_system
 from .simultaneous_saccharification_cofermentation import create_simultaneous_saccharification_and_cofermentation_system
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 __all__ = (
     'create_cellulosic_fermentation_system',
@@ -21,6 +22,59 @@ __all__ = (
     'add_urea_MgSO4_nutrients',
     'add_urea_nutrient',
 )
+
+@tmo.utils.chemical_cache
+def create_titer_controlled_fermentation_chemicals():
+    # Same as cellulosic ethanol chemicals, but with yeast as the microorganism 
+    # and urea as nutrient (no CSL/DAP).
+    chemicals = create_cellulosic_ethanol_chemicals().copy()
+    Glucose = chemicals.Glucose
+    Yeast = tmo.Chemical(
+        'Yeast', phase='s', phase_ref='s', search_db=False,
+        formula='CH1.61O0.56', rho=1540, Cp=Glucose.Cp(298.15), default=True,
+    )
+    Yeast.Hf = Glucose.Hf / Glucose.MW * Yeast.MW # Same as glucose to ignore heats related to growth
+    chemicals.extend([
+        Yeast, 
+        tmo.Chemical('Urea', default=True, phase='l'),
+    ])
+    chemicals.compile()
+    return chemicals
+
+def create_yeast_seed_train_reactions():
+    """Same as the default seed train reactions, but with yeast 
+    (instead of Z. mobilis) and no CSL/DAP."""
+    Rxn = tmo.Rxn
+    return tmo.PRxn([
+    #   Reaction definition                                Reactant    Conversion
+        Rxn('Glucose -> 2 Ethanol + 2 CO2',                'Glucose',   0.9000),
+        Rxn('Glucose -> Yeast',                            'Glucose',   0.0400, correct_mass_balance=True),
+        Rxn('Glucose + 2 H2O -> 2 Glycerol + O2',          'Glucose',   0.0040),
+        Rxn('Glucose + 2 CO2 -> 2 SuccinicAcid + O2',      'Glucose',   0.0060),
+        Rxn('3 Xylose -> 5 Ethanol + 5 CO2',               'Xylose',    0.8000),
+        Rxn('Xylose -> Yeast',                             'Xylose',    0.0400, correct_mass_balance=True),
+        Rxn('3 Xylose + 5 H2O -> 5 Glycerol + 2.5 O2',     'Xylose',    0.0030),
+        Rxn('Xylose + H2O -> Xylitol + 0.5 O2',            'Xylose',    0.0460),
+        Rxn('3 Xylose + 5 CO2 -> 5 SuccinicAcid + 2.5 O2', 'Xylose',    0.0090),
+    ])
+
+def create_yeast_cofermentation_reactions():
+    """Same as the default cofermentation reactions, but with yeast 
+    (instead of Z. mobilis) and no CSL/DAP."""
+    Rxn = tmo.Rxn
+    return tmo.PRxn([
+    #   Reaction definition                                Reactant    Conversion
+        Rxn('Glucose -> 2 Ethanol + 2 CO2',                'Glucose',   0.9500),
+        Rxn('Glucose -> Yeast',                            'Glucose',   0.0200, correct_mass_balance=True),
+        Rxn('Glucose + 2 H2O -> 2 Glycerol + O2',          'Glucose',   0.0040),
+        Rxn('Glucose + 2 CO2 -> 2 SuccinicAcid + O2',      'Glucose',   0.0060),
+        Rxn('3 Xylose -> 5 Ethanol + 5 CO2',               'Xylose',    0.8500),
+        Rxn('Xylose -> Yeast',                             'Xylose',    0.0190, correct_mass_balance=True),
+        Rxn('3 Xylose + 5 H2O -> 5 Glycerol + 2.5 O2',     'Xylose',    0.0030),
+        Rxn('Xylose + H2O -> Xylitol + 0.5 O2',            'Xylose',    0.0460),
+        Rxn('3 Xylose + 5 CO2 -> 5 SuccinicAcid + 2.5 O2', 'Xylose',    0.0090),
+    ])
+
 
 
 # %% Fermentation extensions
@@ -182,8 +236,9 @@ def add_urea_nutrient(fermentor, seedtrain=None,
 
 @bst.SystemFactory(
     ID='cellulosic_fermentation_sys',
-    ins=[s.pretreated_biomass, s.cellulase, s.saccharification_water, s.DAP, s.CSL],
+    ins=[s.pretreated_biomass_feed, s.cellulase, s.saccharification_water, s.DAP, s.CSL],
     outs=[s.vent, s.beer, s.lignin],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_cellulosic_fermentation_system(
         ins, outs,
@@ -207,6 +262,13 @@ def create_cellulosic_fermentation_system(
         cofermentation_reactions=None,
         add_nutrients=True,
     ):
+    """
+    Create a system that saccharifies pretreated biomass and ferments the
+    sugars. The configuration (`kind`) may be integrated bioprocess,
+    simultaneous saccharification and co-fermentation, or saccharification and
+    co-fermentation.
+
+    """
     vent, beer, lignin = outs
     pretreated_biomass, cellulase, saccharification_water, DAP, CSL = ins
     if not add_nutrients:
@@ -279,8 +341,9 @@ def create_cellulosic_fermentation_system(
 
 @bst.SystemFactory(
     ID='titer_controlled_fermentation_sys',
-    ins=[s.pretreated_biomass],
+    ins=[s.pretreated_biomass_feed],
     outs=[s.beer, s.lignin, 'condensate'],
+    fthermo=create_titer_controlled_fermentation_chemicals,
 )
 def create_titer_controlled_fermentation_system(
         ins, outs, titer=None, productivity=None, product_group=None,
@@ -296,9 +359,10 @@ def create_titer_controlled_fermentation_system(
         fermentation_area=None,
     ):
     """
-    Create a system that produces crude oil and a fermentation-derived product 
-    (without purification).
-    
+    Create a system that saccharifies pretreated biomass and ferments the
+    sugars to a target titer and productivity. By default, yeast is the
+    microorganism and urea is the nutrient.
+
     """
     pretreated_biomass, = ins
     beer, lignin, condensate = outs
@@ -309,6 +373,9 @@ def create_titer_controlled_fermentation_system(
     if productivity is None: productivity = 0.95
     if titer is None: titer = 68.5
     if fermentation_area is None: fermentation_area = 400
+    # No CSL/DAP is added, so the default microorganism is yeast (not Z. mobilis)
+    if seed_train_reactions is None: seed_train_reactions = create_yeast_seed_train_reactions()
+    if cofermentation_reactions is None: cofermentation_reactions = create_yeast_cofermentation_reactions()
     cellulosic_fermentation_sys, cfdct = create_cellulosic_fermentation_system(
         ins=(pretreated_biomass,),
         outs=['vent', beer, lignin],

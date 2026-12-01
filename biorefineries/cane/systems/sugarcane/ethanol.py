@@ -10,6 +10,7 @@ from biorefineries.ethanol import (
 )
 from ..fermentation import create_sucrose_fermentation_system
 from ..juicing import create_feedstock_handling_system, create_juicing_system
+from ..._chemicals import create_sugarcane_chemicals
 
 __all__ = (
     'create_sucrose_to_ethanol_system',
@@ -21,9 +22,15 @@ __all__ = (
 @SystemFactory(
     ID='sucrose_to_ethanol_sys',
     ins=[s.screened_juice, s.denaturant],
-    outs=[s.ethanol, s.stillage, s.recycle_process_water, s.evaporator_condensate]
+    outs=[s.ethanol, s.stillage, s.recycle_process_water, s.evaporator_condensate],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sucrose_to_ethanol_system(ins, outs, add_urea=False):
+    """
+    Create a system that produces ethanol from screened juice by fermentation,
+    distillation, and molecular sieve dehydration.
+
+    """
     screened_juice, denaturant = ins
     ethanol, stillage, recycle_process_water, evaporator_condensate = outs
     
@@ -44,13 +51,19 @@ def create_sucrose_to_ethanol_system(ins, outs, add_urea=False):
 @SystemFactory(
     ID='sugarcane_sys', 
     ins=[s.sugarcane, s.H3PO4, s.lime, s.polymer, s.denaturant], 
-    outs=[s.ethanol, s.vinasse, s.fiber_fines, s.emissions, s.ash_disposal]
+    outs=[s.ethanol, s.vinasse, s.fiber_fines, s.emissions, s.ash_disposal],
+    fthermo=create_sugarcane_chemicals,
 )
 def create_sugarcane_to_ethanol_system(ins, outs, 
                                        use_area_convention=False,
                                        pellet_bagasse=None,
                                        dry_bagasse=None,
                                        WWT_kwargs=None):
+    """
+    Create a sugarcane biorefinery that produces ethanol from juice, burning
+    the bagasse for steam and electricity (1G only).
+
+    """
     sugarcane, H3PO4, lime, polymer, denaturant = ins
     ethanol, vinasse, fiber_fines, emissions, ash_disposal = outs
     

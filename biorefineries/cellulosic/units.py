@@ -774,14 +774,19 @@ class Nanofilter(bst.Unit):
         water = feed.imass['Water']
         permeate.imass['Water'] = volume_reduction * water
         retentate.imass['Water'] = feed.imass['Water'] - permeate.imass['Water']
-        retentate.copy_flow(feed, self.retentate_only_IDs)
-        not_permeate_unique = (*self.retentate_only_IDs, *self.lignin_IDs, *self.sugars_IDs, 'NaOH', 'Water')
-        not_permeate_unique = set([self.chemicals[i].ID for i in not_permeate_unique])
-        permeate_unique = tuple([i.ID for i in self.chemicals if i.ID not in not_permeate_unique])
+        chemicals = self.chemicals
+        defined = lambda IDs: tuple([i for i in IDs if i in chemicals])
+        retentate_only_IDs = defined(self.retentate_only_IDs)
+        lignin_IDs = defined(self.lignin_IDs)
+        sugars_IDs = defined(self.sugars_IDs)
+        retentate.copy_flow(feed, retentate_only_IDs)
+        not_permeate_unique = (*retentate_only_IDs, *lignin_IDs, *sugars_IDs, 'NaOH', 'Water')
+        not_permeate_unique = set([chemicals[i].ID for i in not_permeate_unique])
+        permeate_unique = tuple([i.ID for i in chemicals if i.ID not in not_permeate_unique])
         permeate.copy_flow(feed, permeate_unique)
         F_mass = feed.F_mass
-        lignin_comps = feed.imass[self.lignin_IDs]
-        sugar_comps = feed.imass[self.sugars_IDs]
+        lignin_comps = feed.imass[lignin_IDs]
+        sugar_comps = feed.imass[sugars_IDs]
         NaOH = feed.imass['NaOH']
         lignin = lignin_comps.sum()
         sugar = sugar_comps.sum()
@@ -801,8 +806,8 @@ class Nanofilter(bst.Unit):
         # x_retentate = z_mass / (phi * K + (1. - phi))
         # retentate_mass = x_retentate * (1. - phi) * F_mass
         
-        permeate.imass[self.lignin_IDs] = permeate_mass[0] * lignin_def
-        permeate.imass[self.sugars_IDs] = permeate_mass[1] * sugar_def
+        permeate.imass[lignin_IDs] = permeate_mass[0] * lignin_def
+        permeate.imass[sugars_IDs] = permeate_mass[1] * sugar_def
         permeate.imass['NaOH'] = permeate_mass[2]
         retentate.mol = feed.mol - permeate.mol
         assert (permeate.mol >= 0.).all()

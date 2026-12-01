@@ -15,11 +15,19 @@
 import biosteam as bst
 from biorefineries.ethanol import create_ethanol_purification_system
 from .process_settings import BiorefinerySettings
+from .chemicals import create_chemicals
 from . import units
 
 __all__ = ('create_system',)
 
 def create_system(flowsheet=None, biorefinery_settings=None):
+    """
+    Create a conventional dry-grind corn biorefinery that produces ethanol and
+    distillers dried grains with solubles (DDGS).
+
+    """
+    if not hasattr(bst.settings, '_thermo'):
+        bst.settings.set_thermo(create_chemicals())
     settings = biorefinery_settings or BiorefinerySettings()
     system_ID = settings.system_ID
     feedstock_ID = 'corn' if 'corn' in system_ID else 'feedstock'

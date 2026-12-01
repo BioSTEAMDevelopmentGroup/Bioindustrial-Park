@@ -17,6 +17,7 @@ from ..juicing import (
 from ..sugarcane import create_sucrose_to_ethanol_system
 from ..lipid_extraction import create_post_fermentation_oil_separation_system
 from ... import streams as s
+from ..._chemicals import create_cellulosic_oilcane_chemicals
 
 __all__ = (
     'create_oilcane_to_crude_oil_and_ethanol_1g',
@@ -26,12 +27,18 @@ __all__ = (
     ID='oilcane_sys',
     ins=[s.oilcane],
     outs=[s.ethanol, s.crude_oil, s.vinasse], 
+    fthermo=create_cellulosic_oilcane_chemicals,
 )
 def create_oilcane_to_crude_oil_and_ethanol_1g(
         ins, outs,
         evaporator_and_beer_column_heat_integration=True,
         WWT_kwargs=None,
     ):
+    """
+    Create an oilcane biorefinery that produces ethanol from juice and sells
+    the oil as crude oil (1G only).
+
+    """
     oilcane, = ins
     ethanol, crude_oil, vinasse = outs
     

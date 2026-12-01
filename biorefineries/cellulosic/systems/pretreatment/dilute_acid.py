@@ -5,6 +5,7 @@
 import biosteam as bst
 from thermosteam import Stream, reaction as rxn
 from biorefineries.cellulosic import units, streams as s, chemicals as c
+from biorefineries.cellulosic.chemicals import create_cellulosic_ethanol_chemicals
 
 __all__ = (
     'create_dilute_acid_pretreatment_system',
@@ -15,6 +16,7 @@ __all__ = (
     ins=[s.cornstover, s.sulfuric_acid, s.ammonia],
     outs=[s.pretreated_biomass,
           s.pretreatment_wastewater],
+    fthermo=create_cellulosic_ethanol_chemicals,
 )
 def create_dilute_acid_pretreatment_system(
         ins, outs,
@@ -23,6 +25,11 @@ def create_dilute_acid_pretreatment_system(
         nonsolids=c.default_nonsolids,
     ):
     
+    """
+    Create a system that pretreats lignocellulosic biomass with dilute sulfuric
+    acid and neutralizes the hydrolysate with ammonia.
+
+    """
     feedstock, sulfuric_acid, ammonia = ins
     pretreated_biomass, pretreatment_wastewater = outs
     
