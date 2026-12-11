@@ -96,23 +96,33 @@ class ConventionalEthanolTEA(bst.TEA):
                      + self.maintenance + self.administration)
                 + self.labor_cost*(1+self.fringe_benefits+self.supplies))
     
-    def CAPEX_table(self):
-        purchase_cost = self.purchase_cost /1e6
+    def CAPEX_table(self, monetary_units=None):
+        if monetary_units is None:
+            symbol, exchange_rate = '$', 1
+        else:
+            symbol, exchange_rate = monetary_units
+        factor = exchange_rate / 1e6
+        purchase_cost = self.purchase_cost * factor
         lang_factor = self.lang_factor
         FCI = lang_factor * purchase_cost
         working_capital = FCI * self.WC_over_FCI
         TCI = FCI + working_capital
-        accounting = self.Accounting(units='MM$')
+        accounting = self.Accounting(units=f'MM{symbol}')
         accounting.entry('Purchase cost', purchase_cost)
         accounting.entry('Fixed capital investment (FCI)', FCI, f"Purchase cost x {lang_factor}")
         accounting.entry('Working capital',  working_capital, f"{self.WC_over_FCI:.1%} of FCI")
         accounting.entry('Total capital investment (TCI)',  TCI, "Working capital + FCI")
         return accounting.table()
     
-    def FOC_table(self):
-        accounting = self.Accounting(units='MM$ / yr')
-        FCI = self.FCI / 1e6
-        labor_cost = self.labor_cost / 1e6
+    def FOC_table(self, monetary_units=None):
+        if monetary_units is None:
+            symbol, exchange_rate = '$', 1
+        else:
+            symbol, exchange_rate = monetary_units
+        factor = exchange_rate / 1e6
+        accounting = self.Accounting(units=f'MM{symbol} / yr')
+        FCI = self.FCI * factor
+        labor_cost = self.labor_cost * factor
         labor_burden = self.fringe_benefits + self.supplies
         accounting.entry('Labor salary', labor_cost)
         accounting.entry('Labor burden', labor_cost * labor_burden, f'{labor_burden:.0%} of labor salary')

@@ -175,11 +175,11 @@ class CellulosicEthanolTEA(TEA):
                 + self._ISBL_DPI_cached * self.maintenance
                 + self.labor_cost * (1 + self.labor_burden))
     
-    def CAPEX_table(self):
-        return capex_table(self)
+    def CAPEX_table(self, monetary_units=None):
+        return capex_table(self, monetary_units=monetary_units)
     
-    def FOC_table(self):
-        return foc_table(self)
+    def FOC_table(self, monetary_units=None):
+        return foc_table(self, monetary_units=monetary_units)
 
 
 def create_cellulosic_ethanol_tea(sys, OSBL_units=None, cls=None):
@@ -224,17 +224,22 @@ def create_cellulosic_ethanol_tea(sys, OSBL_units=None, cls=None):
         boiler_turbogenerator=BT)
     return tea
 
-def capex_table(teas, names=None, dataframe=True, itemized_equipment=False):
+def capex_table(teas, names=None, dataframe=True, itemized_equipment=False, monetary_units=None):
     if isinstance(teas, bst.TEA): teas = [teas]
+    if monetary_units is None:
+        symbol, exchange_rate = '$', 1
+    else:
+        symbol, exchange_rate = monetary_units
+    factor = exchange_rate / 1e6
     if names is None: 
         if len(teas) == 1:
             names = None
         else:
             names = [i.system.ID for i in teas]
     tea, *_ = teas
-    capex = tea.Accounting('MM$', names=names)
-    ISBL_installed_equipment_costs = np.array([i.ISBL_installed_equipment_cost / 1e6 for i in teas])
-    OSBL_installed_equipment_costs = np.array([i.OSBL_installed_equipment_cost / 1e6 for i in teas])
+    capex = tea.Accounting(f'MM{symbol}', names=names)
+    ISBL_installed_equipment_costs = np.array([i.ISBL_installed_equipment_cost * factor for i in teas])
+    OSBL_installed_equipment_costs = np.array([i.OSBL_installed_equipment_cost * factor for i in teas])
     if itemized_equipment:
         element_name = bst.evaluation._name.element_name
         ISBL_data = {}
@@ -249,7 +254,7 @@ def capex_table(teas, names=None, dataframe=True, itemized_equipment=False):
                     arr = data[key] 
                 else:
                     data[key] = arr = np.zeros(N)
-                arr[n] = unit.installed_cost / 1e6
+                arr[n] = unit.installed_cost * factor
         for i, j in ISBL_data.items(): capex.entry(('Inside battery limits (ISBL)', i), j)
         for i, j in OSBL_data.items(): capex.entry(('Outside battery limits (OSBL)', i), j)
         equipment_cost = ISBL_installed_equipment_costs + OSBL_installed_equipment_costs
@@ -281,18 +286,23 @@ def capex_table(teas, names=None, dataframe=True, itemized_equipment=False):
 
 voc_table = bst.report.voc_table
 
-def foc_table(teas, names=None, dataframe=True):
+def foc_table(teas, names=None, dataframe=True, monetary_units=None):
     if isinstance(teas, bst.TEA): teas = [teas]
+    if monetary_units is None:
+        symbol, exchange_rate = '$', 1
+    else:
+        symbol, exchange_rate = monetary_units
+    factor = exchange_rate / 1e6
     tea, *_ = teas
     if names is None: 
         if len(teas) == 1: 
             names = None
         else:
             names = [i.system.ID for i in teas]
-    accounting = tea.Accounting('MM$ / yr', names=names)
-    ISBL = np.array([i.ISBL_installed_equipment_cost / 1e6 for i in teas])
-    labor_cost = np.array([i.labor_cost / 1e6 for i in teas])
-    FCI = np.array([i.FCI / 1e6 for i in teas])
+    accounting = tea.Accounting(f'MM{symbol} / yr', names=names)
+    ISBL = np.array([i.ISBL_installed_equipment_cost * factor for i in teas])
+    labor_cost = np.array([i.labor_cost * factor for i in teas])
+    FCI = np.array([i.FCI * factor for i in teas])
     accounting.entry('Labor salary', labor_cost)
     accounting.entry('Labor burden', tea.labor_burden * labor_cost, '90% of labor salary')
     accounting.entry('Maintenance', tea.maintenance * ISBL, f'{tea.maintenance:.1%} of ISBL')
