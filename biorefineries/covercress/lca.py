@@ -56,14 +56,17 @@ class CovercressLCA(LCA):
         )
         self.feedstock_ID = feedstock_ID
         self.feedstock_mass_kind = feedstock_mass_kind
-
+#shortcut property to avoid  to get_total_impact(lca.GWP_key) instead — covercress_LCA.GWP basically to shorten the function call (refer sucicinc)
     @property
     def material_GWP(self):
         return self.get_material_impact(self.GWP_key)
 
     @property
     def feedstock_GWP(self):
-        return self.get_complex_feed_impact_by_ID(self.GWP_key, self.feedstock_ID) / self.functional_quantity_per_h
+        return (
+            self.get_complex_feed_impact_by_ID(self.GWP_key, self.feedstock_ID)
+            / self.functional_quantity_per_h
+        )
 
     @property
     def net_electricity_GWP(self):
@@ -74,17 +77,24 @@ class CovercressLCA(LCA):
         return self.get_natural_gas_impact(self.GWP_key)
 
     @property
-    def direct_emissions_GWP(self):
-        return super().direct_emissions_GWP
-
-    @property
-    def direct_non_biogenic_emissions_GWP(self):
-        return super().direct_non_biogenic_emissions_GWP
-
-    @property
     def GWP(self):
         return self.get_total_impact(self.GWP_key)
 
     @property
     def FEC(self):
         return self.get_total_impact(self.FEC_key)
+
+    @property
+    def material_FEC(self):
+        return self.get_material_impact(self.FEC_key)
+
+    @property
+    def feedstock_FEC(self):
+        return (
+            self.get_complex_feed_impact_by_ID(self.FEC_key, self.feedstock_ID)
+            / self.functional_quantity_per_h
+        )
+
+    @property
+    def material_FEC_breakdown(self):
+        return self.get_material_impact_breakdown(self.FEC_key)

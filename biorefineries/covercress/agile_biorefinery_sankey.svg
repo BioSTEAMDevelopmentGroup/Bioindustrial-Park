@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" role="img" aria-labelledby="title desc">
+  <title id="title">Agile biorefinery feedstocks, products, and unconverted biomass</title>
+  <desc id="desc">Soybean contributes 76.92 percent and covercress 23.08 percent of operating feed based on 200 and 60 run days at equal flowrate. Product yields are based on reported stream rates. Selected unconverted feedstock components sent to the boiler are 1,155.79 kilograms per hour, or 44.49 percent of feed.</desc>
+  <rect width="1280" height="780" fill="#ffffff"/>
+  <text x="64" y="58" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#17324d">Agile biorefinery</text>
+  <text x="64" y="91" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#526477">Product yields are % of feed · output bands scaled to displayed flows (80.73%)</text>
+
+  <text x="64" y="139" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#657789">FEEDSTOCKS</text>
+  <text x="536" y="139" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#657789">FACILITY</text>
+  <text x="826" y="139" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#657789">PRODUCTS &amp; RESIDUAL</text>
+
+  <!-- Input ribbons: 76.92% soybean and 23.08% covercress on the combined 100% feed basis. -->
+  <path d="M240 205 C355 205 430 182 560 182 L560 505 C430 505 355 528 240 528 Z" fill="#35b6c7" fill-opacity="0.50"/>
+  <path d="M240 570 C355 570 430 505 560 505 L560 602 C430 602 355 667 240 667 Z" fill="#7abf82" fill-opacity="0.58"/>
+  <rect x="224" y="205" width="18" height="323" rx="3" fill="#35767f"/>
+  <rect x="224" y="570" width="18" height="97" rx="3" fill="#4d7e53"/>
+
+  <!-- Ribbon widths are relative to the displayed products and selected unconverted feedstock components. -->
+  <path d="M580 182 C670 182 730 182 820 182 L820 224.2 C730 224.2 670 224.2 580 224.2 Z" fill="#f98f60" fill-opacity="0.72"/>
+  <path d="M580 224.2 C670 224.2 730 232.2 820 232.2 L820 331.0 C730 331.0 670 323.0 580 323.0 Z" fill="#a280b9" fill-opacity="0.68"/>
+  <path d="M580 323.0 C670 323.0 730 339.0 820 339.0 L820 348.2 C730 348.2 670 332.2 580 332.2 Z" fill="#79bf82" fill-opacity="0.72"/>
+  <path d="M580 332.2 C670 332.2 730 356.2 820 356.2 L820 378.3 C730 378.3 670 354.3 580 354.3 Z" fill="#60c1cf" fill-opacity="0.72"/>
+  <path d="M580 354.3 C670 354.3 730 386.3 820 386.3 L820 402.5 C730 402.5 670 370.5 580 370.5 Z" fill="#a75f3e" fill-opacity="0.70"/>
+  <path d="M580 370.5 C670 370.5 730 410.5 820 410.5 L820 642.0 C730 642.0 670 602.0 580 602.0 Z" fill="#4d7e53" fill-opacity="0.72"/>
+  <rect x="560" y="182" width="20" height="420" rx="3" fill="#254f6b"/>
+  <rect x="820" y="182" width="16" height="42.2" rx="2" fill="#f98f60"/>
+  <rect x="820" y="232.2" width="16" height="98.8" rx="2" fill="#a280b9"/>
+  <rect x="820" y="339.0" width="16" height="9.2" rx="2" fill="#79bf82"/>
+  <rect x="820" y="356.2" width="16" height="22.1" rx="2" fill="#60c1cf"/>
+  <rect x="820" y="386.3" width="16" height="16.2" rx="2" fill="#a75f3e"/>
+  <rect x="820" y="410.5" width="16" height="231.5" rx="2" fill="#4d7e53"/>
+
+  <text x="64" y="334" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#17324d">Soybean</text>
+  <text x="64" y="363" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#356d91">76.92% of feed</text>
+  <text x="64" y="391" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">200 run days</text>
+  <text x="64" y="415" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">20% oil · 40% protein</text>
+
+  <text x="64" y="590" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#17324d">Covercress</text>
+  <text x="64" y="619" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#4f9878">23.08% of feed</text>
+  <text x="64" y="643" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">60 run days</text>
+  <text x="64" y="667" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">30% oil · 25% protein</text>
+
+  <text x="858" y="202" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#17324d">SAF</text>
+  <text x="858" y="224" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">8.11% of feed</text>
+  <text x="858" y="276" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#17324d">Protein isolate</text>
+  <text x="858" y="298" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">19.00% of feed</text>
+  <text x="858" y="346" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#17324d">Propane 1.76%</text>
+  <text x="858" y="366" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#17324d">Naphtha</text>
+  <text x="858" y="388" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">4.24% of feed</text>
+  <text x="858" y="398" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#17324d">Green diesel 3.13%</text>
+  <text x="858" y="520" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#17324d">Unconverted biomass to boiler</text>
+  <text x="858" y="544" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#526477">44.49% of feed · 1,155.79 kg/h</text>
+
+  <text x="536" y="632" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#526477">Weighted-average feed: 2,598 kg/h</text>
+
+  <line x1="64" y1="704" x2="1216" y2="704" stroke="#dce3e9" stroke-width="1"/>
+  <text x="64" y="743" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#17324d">MPSP</text>
+  <text x="126" y="743" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#17324d">$1.79/L</text>
+  <text x="300" y="743" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#17324d">CI</text>
+  <text x="330" y="743" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#17324d">0.1 g CO₂/MJ</text>
+  <text x="1216" y="743" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7a8997">Input shares weighted by operating days at equal flowrate</text>
+</svg>

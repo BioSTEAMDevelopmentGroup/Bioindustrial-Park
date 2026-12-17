@@ -16,14 +16,16 @@ from thermosteam.utils import chemical_cache
 __all__ = (
     'create_covercress_chemicals',
     'covercress_composition_wt',
-    # 'chemicals'
+    'soybean_composition_wt',
+    'TAG_IDS',
+    'ffa_to_tag_wt',
 )
 #TODO check the compostion of covercress # currently taken for penycress refer [1] for exact compostion calcutes for each components
 from biorefineries.oleochemicals.chemicals_baseline import chems as oleo_chems
 from biorefineries.oleochemicals.tag_properties import LLL_Vl_model
 
 
-TAG_IDS = ['OOO', 'LLL', 'LnLnLn', 'SSS']  
+TAG_IDS = ['OOO', 'LLL', 'LnLnLn', 'SSS','PPP']  
 from thermosteam import functional as fn
 
 
@@ -40,6 +42,7 @@ def fill_tag_stripper_properties(chemicals): # TAGs need Hvap + Cn for E102 stri
     'LLL':    'Trilinolein',
     'LnLnLn': 'Trilinolenin',
     'SSS':    'Stericacid', 
+    'PPP': 'Palmiticacid',
 }
     for tag, ref in ref_map.items():
         if tag in chemicals and ref in chemicals:
@@ -58,26 +61,52 @@ def fill_tag_vle_from_tag_properties(chemicals):
 #TODO add refernce
 
 # Oleic 282, Linoleic 280, Linolenic 278, Stearic 284
-# OOO 886, LLL 879, LnLnLn 873, SSS 891   already defined in thermosteam chemical         
+# OOO 886, LLL 879, LnLnLn 873, SSS 891   already defined in thermosteam chemical   TAG-~25%      
 covercress_composition_wt=dict(Glucose=0.75,
-                               OOO=ffa_to_tag_wt(13.12, 282.46, 885.86),
-                               LLL=ffa_to_tag_wt(11.25, 280.45, 879.39),
-                               LnLnLn=ffa_to_tag_wt(5.46, 278.43, 873.36),
-                               SSS=ffa_to_tag_wt(0.327, 284.48, 891.48),
-                               NHP=0.315, #1 % of OIl,
+                               OOO=ffa_to_tag_wt(10.9, 282.46, 885.86),
+                               LLL=ffa_to_tag_wt(7.7, 280.45, 879.39),
+                               LnLnLn=ffa_to_tag_wt(4.14, 278.43, 873.36),
+                               SSS=ffa_to_tag_wt(0.2, 284.48, 891.48),
+                               PPP=ffa_to_tag_wt(0.94, 256.43, 807.32),
+                               NHP=0.315, #1 % of OIl,refer the compsotion from the source that describes purification using citric acid process 
     # OleicAcid=13.12,#40.14*.327
     # LinoleicAcid=11.25,#34.41*.27
     # LinolenicAcid=5.46, # 18.15*.327
     # Stericacid=0.327, # 1*.327 
     #Palmiticacid=1.301, # 3.98*.327*crude fat =31.45 plamitic not considered now all sources has only 3 fatty acids reactions
     Protein=25.3,
-    Ash=3.6, # all inorganic chemicals like Ca, K, Mg 
+    Ash=2.81, # all inorganic chemicals like Ca, K, Mg 
     Lignin=5.85,
     Water=12.0,
     Sucrose=5.59,
     Cellulose=7.65,
     Hemicellulose=8.102,#TODO check for carbohydrates compsotion. here considered the fattyacids compostions more accurately adjusted the fiber -hemicelluloe, cellulose, sucrose to make 100 % as fattyacis are most importantly take part in the reactions
    #refer  composition cellulose+hemicellulose+lignin=ttoal dietery fiber (test which measures all thesecomponents). NDF measure cellu, hemi, ADF meausres cellu+lig
+)
+#w 
+# wet
+# ​
+#  =w dry×(1−0.12)=w dry
+# ​×0.88,Water=12% FA	~% of wet seed
+# Palmitic	2.87
+# Stearic	0.89
+# Oleic	5.30
+# Linoleic	11.94
+# Linolenic	1.23 in the refernce water is ~8 % dry matter is 82 % refer 2 TAG -~16 %
+soybean_composition_wt = dict(
+    Glucose=0.54,
+    OOO=ffa_to_tag_wt(3.89, 282.46, 885.86),       # oleic
+    LLL=ffa_to_tag_wt(7.98, 280.45, 879.39),      # linoleic
+    LnLnLn=ffa_to_tag_wt(0.821, 278.43, 873.36),     # alpha-linolenic
+    SSS=ffa_to_tag_wt(0.48, 284.48, 891.48), # stearic + palmitic
+    PPP=ffa_to_tag_wt(1.82, 256.43, 807.32),
+    Protein=37.7, #https://pmc.ncbi.nlm.nih.gov/articles/PMC3931876/ crude protein 43% refer table 2
+    Ash=1.5,
+    Lignin=5.85,
+    Water=7.9,
+    Sucrose=4.0,
+    Cellulose=10.11,# rest solids adjusted to amke 100
+    Hemicellulose=3.0,NHP=0.315,
 )
 # '''#Create Chemicals object for covercress biorefinery
 # '''
@@ -109,9 +138,12 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
 
     if 'Lime' not in chemicals:        
        Lime= new_chemical('Lime', search_ID='Ca(OH)2')
+    if 'Mineraloil' not in chemicals:
+        mineral_oil = new_chemical('Mineraloil', search_ID='Pentadecane')
+        
       
     if 'Hexane' not in chemicals: 
-        Hexane=new_chemical('Hexane', search_ID='Hexane', phase='l')
+        Hexane=new_chemical('Hexane', search_ID='Hexane')
      
     if 'LinoleicAcid' not in chemicals: 
         LinoleicAcid=new_chemical('LinoleicAcid',search_ID='60-33-3')
@@ -125,9 +157,9 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
     if 'Protein' not in chemicals:
              new_chemical('Protein', search_ID='Protein', )
     if 'Lignin' not in chemicals:
-              new_chemical('Lignin', search_ID='Lignin', phase='s')
+              new_chemical('Lignin', search_ID='Lignin',)
     if 'Ash' not in chemicals:
-              new_chemical('Ash', search_ID='SiO2', phase='s')
+              new_chemical('Ash', search_ID='SiO2',)
     if 'Stericacid' not in chemicals:
               new_chemical('Stericacid', search_ID='57-11-4', )
     if 'Ethanol' not in chemicals:
@@ -149,6 +181,8 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
     if 'Enzyme' not in chemicals:
     # protease: same thermo as Protein, unique ID
         enzyme = chemicals['Protein'].copy('Enzyme')
+    if 'Palmiticacid' not in chemicals:                 # ADD
+        new_chemical('Palmiticacid', search_ID='57-10-3')
        
         chemicals.append(enzyme)
     
@@ -250,16 +284,45 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
     chemicals['LLL'].V.add_model(fn.rho_to_V(948.5, chemicals['LLL'].MW)) #refer https://chem-casts.com/tools/property-calculator/profile-const-pressure/537-40-6 denisty we took avg for 250 C and 310 C ie 948.5 Kg/m3 this code is because oleochemcial tag prop fails to calc molar volume for LLL
     for chem in chemicals:
         chem.default() # it checks all chemicals in the set chemicals have valid thermo properties 
-    for tag in ('OOO', 'LLL', 'LnLnLn', 'SSS'):
+    for tag in ('OOO', 'LLL', 'LnLnLn', 'SSS','PPP'):
         c = chemicals[tag]
         c.reset_free_energies()
+    # Dortmund groups for LLE (OOO was Empty; NHP/PL has no DDBST assignment)
+    if 'OOO' in chemicals:
+        chemicals['OOO'].Dortmund.set_group_counts_by_name({
+            'CH3': 3,
+            'CH2': 44,
+            'CH': 1,
+            'CH2COO': 3,
+            'CH=CH': 3,
+        }, reset=True)
+    
+    if 'NHP' in chemicals:
+        # PI(18:1/18:2)-style proxy; omit phosphate (not in Dortmund)
+        chemicals['NHP'].Dortmund.set_group_counts_by_name({
+            'CH3': 2,
+            'CH2': 25,
+            'CH=CH': 3,
+            'CH2COO': 2,
+            'CH2O': 2,
+            'CH': 1,
+            'OH(S)': 6, #omit phospate group
+        }, reset=True)
+    if 'PPP' in chemicals:
+       chemicals['PPP'].Dortmund.set_group_counts_by_name({
+        'CH3': 3, 'CH2': 42, 'CH': 1, 'CH2COO': 3,  # no CH=CH
+    }, reset=True)
+        # If OH(S)/CH2O raise KeyError, fall back to TAG-like:
+        # chemicals['NHP'].Dortmund.set_group_counts_by_name({
+        #     'CH3': 3, 'CH2': 41, 'CH': 1, 'CH2COO': 3, 'CH=CH': 3,
+        # }, reset=True)
     chemicals.compile()#compile all chemcials and set for use
     # Synonyms
     chemicals.set_synonym('OleicAcid', 'FFA')
     chemicals.set_synonym('MonoOlein', 'MAG')
     chemicals.set_synonym('Phosphatidylinositol', 'PL')
     
-    tag_IDs = [x for x in ('OOO', 'LLL', 'LnLnLn', 'SSS') if x in chemicals]
+    tag_IDs = [x for x in ('OOO', 'LLL', 'LnLnLn', 'SSS','PPP') if x in chemicals]
     if tag_IDs:
        chemicals.define_group('TAG', tag_IDs)
        chemicals.define_group('Lipid', tag_IDs)
@@ -268,6 +331,7 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
     chemicals.set_synonym('Yeast', 'DryYeast')
     if 'Lime' in chemicals:
         chemicals.set_synonym('Lime', 'Ca(OH)2')
+   
     #setting all lipids in the belw chemical set as a group of lipids or oil
     
     # lipid_IDs= [x for x in ('PL', 'FFA', 'MAG', 'DAG', 'TAG') if x in chemicals]# not using this line of code because it fails to get required residual oil fraction in miscelle
@@ -286,5 +350,13 @@ def create_covercress_chemicals(yeast_includes_nitrogen=None, include_wwt_chemic
 #        covercress_composition_wt = where we define the composition (data only, in Python).
 # The block with define_group('Covercress', ...) = where we give that composition to the Chemicals object so the biorefinery can use it.
 # We need both: the dict as the single source of numbers, and the block so the simulation actually uses that composition.
-   
+    soy_IDs = []
+    soy_vals = []
+    for k, v in soybean_composition_wt.items():
+        if k in chemicals:
+            soy_IDs.append(k)
+            soy_vals.append(v)
+    if soy_IDs:
+        chemicals.define_group('soybean', soy_IDs, soy_vals, wt=True)
+
     return chemicals 

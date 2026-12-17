@@ -55,7 +55,13 @@ commercial scale: Case of Canadian Prairies
 [40].chrome-extension://efaidnbmnnnibpcajpcglclefindmkaj/https://www.iata.org/en/iata-repository/publications/economic-reports/global-outlook-for-air-transport-june-2026/     # SAF price refer table 9
 [41].chrome-extension://efaidnbmnnnibpcajpcglclefindmkaj/https:/www3.epa.gov/ttnecas1/regdata/IPs/Vegetable%20Oil_IP.pdf
 [42].Enzyme assisted protein extraction from rapeseed, soybean, and microalgae meals
-
+[43].From Farm to Flight: CoverCress as a Low Carbon Intensity Cash Cover Crop for Sustainable Aviation Fuel Production. A Review of Progress Towards Commercialization
+[44].Extraction and properties of proteins in covercress™, new pennycress varieties developed as cover crop and alternative plant protein source
+[45].Solvent solutions: Comparing extraction methods for edible oils and proteins in a changing regulatory landscape
+[46].https://www.ocl-journal.org/articles/ocl/full_html/2025/01/ocl240054/ocl240054.html
+[47]. https://patents.google.com/patent/US8668879B2/en
+[48].https://www.sciencedirect.com/science/article/pii/S0926669017305010-Economic feasibility analysis of soybean oil production by hexane extraction
+[49].Techno-economic assessment of hydrogenation-derived renewable diesel production from canola and camelina Patrick Miller, Amit Kumar⇑
 
 """
 #reference--corn biorefinery (year 2007)
@@ -108,24 +114,24 @@ class ConveyingBelt(Unit):
         )
 #the final SI unit for power_utility isin KWh  
 #ea
-cost_2013_screen=1010
-# TODO update the base cost as per the covercress 
-cost_2007_screen = cost_2013_screen * (CE_2007 / CE_2013)
-@cost('Area', ub=200, CE=CE_2007, cost= cost_2007_screen , n=0.91, BM=1.73, N='Number of screens')
+# cost_2013_screen=1010
+# # TODO update the base cost as per the covercress 
+# cost_2007_screen = cost_2013_screen * (CE_2007 / CE_2013)
+@cost('Area', ub=200, CE=567, cost= 1010 , n=0.91, BM=1.73, N='Number of screens')
 class VibratingScreen(Splitter):
     # Assume 3-deck vibrating screen
     # Mean seed dimensions for pennycress phenotypes (mm): length 1.34, width 1.79 refer [1]
-    seed_length_mm = 1.34 #TODO changed the seed length and width, as per the covercress seed dimension 
-    seed_width_mm = 1.79 
+    # seed_length_mm = 1.34 #TODO changed the seed length and width, as per the covercress seed dimension 
+    # seed_width_mm = 1.79 
     # Flow rate per area of screen per aperture (kg/(ft^2-hr-mm))
-    capacity = 0.2 * 907.18474
+    capacity = 0.2 * 907.18474#vendour constant0.2 short ton / (hr · ft² · mm aperture)
     #0.2 is (0.2 is the vendor‑supplied capacity constant)capacity in US SI units (lb) from a correlations from vendor
     #1 short ton = 2000 lb
     #1 lb = 0.45359237 kg
     #1 short ton = 2000 × 0.45359237 ≈ 907.18474 kg
     # Mesh opening (mm): set slightly larger than seed so seeds pass, debris retained
     # e.g. ~1.4× larger dimension so opening ≈ 2.5 mm #TODO the meshopening
-    mesh_opening = 2.5 
+    mesh_opening = 9.5 # seed dia for cc-1.5 -2 mm and for soy 6.3-12.7  so chossed mesh opening 9.5 so that soy can also pass refe https://www.cropscience.bayer.us/articles/bayer/soybean-seed-size
     _units = {'Area': 'ft^2'}
     def _design(self):
         feed = self.ins[0]
@@ -153,9 +159,9 @@ class SeedCleaningSystem(Splitter):
         self.design_results['Flow rate'] = feed.F_mass
 SeedStorage = tank_factory(
     'SeedStorage',
-    CE=CE_2007,
-    cost=979300.,      # reference purchase cost at S
-    S=185400.,        # reference size (effective volume or flow×tau)
+    CE=557,#2015
+    cost=1_400_000.,      # reference purchase cost at S refer[48] for soybean mecahnical pressing data
+    S=24280,        # reference size (effective volume or flow×tau)
     tau=259.2,        # residence time (h)
     n=1.0,
     V_wf=0.9,
@@ -214,7 +220,7 @@ class SeedFlaking(Unit): #defiened flaking calss using roller press cost correla
         self.add_power_utility(bmt * self.kWh_per_bmt)
 
         
-#TODO update  refer [2] for cost ,later the cost-replace with https://www.alibaba.com/showroom/oil-seed-cooker.html change the cost and corresponding area S
+#refer 48 for cost of drum dryer 1 but here we used drum area for estimating the cost 
 @cost('Peripheral drum area',ID='Cooking_Drum', CE=CEPCI_by_year[2007], ub=7854.0, BM=2.06,
       S=1235.35, units='m2', n=0.6, cost=0.52 * 2268000., kW=938.866)      
 class Cooking(DrumDryer): #cooking unit refer[2]
@@ -286,7 +292,7 @@ lipids = (
      'PL', 'Phospholipid',
      'FFA', 'OleicAcid',
      'MAG', 'MonoOlein', 'DAG', 'DiOlein', 'TAG', 'TriOlein',
-     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn','SSS',
+     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn','SSS','NHP','Palmiticacid',
  )
 
 # Rotocel or Carousel extractor the exctractor used in the plant refer [37]fig 6.6
@@ -300,17 +306,18 @@ class CovercressExtractor(bst.units.LLEUnit):
     _N_outs = 2  # [0]=miscella (light), [1]=cake (heavy)
 
     def _init(self, top_chemical='Hexane', efficiency=1.0, **kwargs):
+        
         forced_split_IDs = (
             'Cellulose', 'Hemicellulose', 'Lignin', 'Ash', 'Protein',
             'Glucose', 'Sucrose',
             'Hexane', 'OOO', 'LLL', 'LnLnLn','SSS',
-            'Water'
+            'Water','NHP',
         )
         forced_split = (
             0.0, 0.0, 0.0, 0.0, 0.0,  # solids to cake
             0.0, 0.0,                      # sugars to cake
-            0.2, 0.999, 0.999, 0.999,0.999,        # solvent/oils to miscella
-            0.049,                          # water carryover to miscella
+            0.70, 0.96, 0.96, 0.96,0.96,        # solvent/oils to miscella
+            0.0011, 0.97                        # water carryover to miscella refre [45 and also excel shows hexane miscelle contain water <0.02 % that makes the split 0.0011]
         )
         super()._init(
             top_chemical=top_chemical,
@@ -325,14 +332,56 @@ class CovercressExtractor(bst.units.LLEUnit):
 # Because true thermodynamic equilibrium represents a theoretical limit that requires an infinite amount of time or an infinite number of ideal stages to achieve
 # . Real industrial decanters and extraction columns are imperfect. Due to fluid mechanics, mixing limitations, and emulsion formations, droplets of one liquid will often remain physically entrained in the other. This code applies a stage efficiency correction
 # , forcing the software to mimic the imperfect, non-equilibrium mechanical separation of real equipment while still strictly obeying the Conservation of Mass.
-
+# class CovercressExtractor(bst.units.LLEUnit): without forced split of =hexane and oil E101 crashes because either enough hexane not in miscelle or enough oil in miscelle'
+#     _N_ins = 1
+#     _N_outs = 2  # [0]=miscella (light), [1]=cake (heavy)
+#     def _init(self, top_chemical='Hexane', **kwargs):
+#         forced_split_IDs = (
+#                   'Cellulose', 'Hemicellulose', 'Lignin', 'Ash', 'Protein',
+#                     'Glucose', 'Sucrose',
+#                     'Hexane', 'OOO', 'LLL', 'LnLnLn','SSS',
+#                     'Water'
+#                 )
+#         forced_split=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,),  # all to cake [1]
+#         **kwargs,
+#     )
+#         super()._init(
+#             top_chemical=top_chemical,
+#             forced_split_IDs=forced_split_IDs,
+#             forced_split=forced_split,
+           
+#     def _design(self):
+#         feed, = self.ins
+#         self.design_results['Flow rate'] = feed.F_mass
 #solvent recovery refer[5]
-#TODO update cost for DT
-@cost('Peripheral drum area',ID='Desolventizer_Drum', CE=CEPCI_by_year[2007], ub=7854.0, BM=2.06,
-      S=1235.35, units='m2', n=0.6, cost=0.52 * 2268000., kW=938.866)      
-class Desolventizer(DrumDryer): #cooking unit refer[2]
-      cost_items = {}   # clear parent DrumDryer purchase-cost entries
-      pass
+#refer rule of thumb 407 desolventizer 
+# Woods (2007) Rules of Thumb — Desolventizer + Toaster
+# Valid ~6–18 kg/s; document if plant is below that.
+
+@cost(
+    'Flow rate', ID='Desolventizer', units='kg/hr',
+    cost=1_200_000, S=41400, n=0.48,ub=64800,
+    CE=CEPCI_by_year[2007], BM=1.8,kW=22 # L+M* -use as BM #refer rule of thumb pg :407
+)
+@cost(
+    'Flow rate', ID='Toaster', units='kg/hr',
+    cost=1_300_000, S=41040, n=0.48,ub=64800,
+    CE=CEPCI_by_year[2007], BM=1.6,kW=22  # L+M*(Woods-style small motor), e.g. 15–37 kW:
+)
+class Desolventizer(DrumDryer):
+    """DT: utilities from DrumDryer; CAPEX from Woods FOB × L+M* as BM."""
+    line = 'Desolventizer-toaster'
+    cost_items = {}  # clear parent DrumDryer area @cost
+
+    def _design(self):
+        super()._design()  # area, evaporation, steam
+        # Woods basis: soybean leaching capacity [kg/s]
+        self.design_results['Flow rate'] = self.ins[0].F_mass
+# @cost('Peripheral drum area',ID='Desolventizer_Drum', CE=CEPCI_by_year[2007], ub=7854.0, BM=2.06,
+#       S=1235.35, units='m2', n=0.6, cost=0.52 * 2268000., kW=938.866)      
+# class Desolventizer(DrumDryer): #cooking unit refer[2]
+#       cost_items = {}   # clear parent DrumDryer purchase-cost entries
+#       pass
 #TODO add cost of drying and coo,ling unit
 @cost('Peripheral drum area',ID='dryer_Drum', CE=CEPCI_by_year[2007], ub=7854.0, BM=2.06,
        S=1235.35, units='m2', n=0.6, cost=0.52 * 2268000., kW=938.866)      
@@ -356,12 +405,53 @@ class DTDC(bst.RotaryVacuumFilter):
 @cost('Flow rate', units='ton/hr', cost=4310, lb=2, ub=200,
       CE=567, n=0.78, kW=6.17, BM=2.3) 
 class HammerMill(Unit):  pass
+# Woods 2007 §5.15 — Belt shallow moving bed leacher (soy)
+# 11.5 kg/s = 41400 kg/hr; range 5–17 kg/s (18000–61200 kg/hr) pg 414
+# Woods (2007) §5.15 — Belt shallow moving bed leacher (soy solvent extractor)
+# FOB $800k @ 11.5 kg/s = 41400 kg/hr; n=0.48; range 5–17 kg/s (18000–61200 kg/hr)
+# L+M* = 1.95 → BM; q=1 leacher only (do not use q=3 if F101 has its own DT CAPEX)
+@cost(
+    'Flow rate', ID='Extractor', units='kg/hr',
+    cost=800_000, S=41400, n=0.48,
+    CE=CEPCI_by_year[2007], BM=1.95,
+)
+class SolventExtractor(bst.MultiStageMixerSettlers):
+    """Countercurrent solvent extractor.
 
-@cost(basis='Flow rate', ID='Ultrafilter', units='m3/hr',
-      cost=2048000*0.0297, S=1303*0.2271246, CE=567, n=0.6, BM=2.5) #refer units, ethnaol_adipic muconic membrane
+    Mass balance / stages from MultiStageMixerSettlers; CAPEX from Woods belt
+    leacher FOB (q=1). Flow rate basis = flake/seed feed [kg/hr] (ins[0]).
+    """
+    line = 'Solvent extractor'
+
+    def _design(self):
+        super()._design()  # keeps mixer/settler design dict entries
+        self.design_results['Flow rate'] = self.ins[0].F_mass  # kg/hr, not kg/s
+
+    def _cost(self):
+        # Woods FOB via @cost — replaces parent Mixers/Settlers vessel costs
+        self._decorated_cost()
+        # Keep stage power from parent mixers (optional but useful for OPEX)
+        mixer = self.mixer
+        mixer._run()
+        mixer._design()
+        mixer._cost()
+        self.power_utility.copy_like(mixer.power_utility)
+        self.power_utility.scale(self.N_stages)
+    
+# @cost(basis='Flow rate', ID='Ultrafilter', units='m3/hr',
+#       cost=2048000*0.0297, S=1303*0.2271246, CE=567, n=0.6, BM=2.5) #refer units, ethnaol_adipic muconic membrane
+# Woods §4.22 — UF skid (HF cartridges + vessel); L+M ~1.55
+@cost( 'Flow rate', ID='Ultrafiltration', units='kg/hr',
+    cost=70_000, S=2880, n=0.41,
+    lb=2880, ub=162000,
+    CE=CEPCI_by_year[2007], BM=1.55
+)#refer rule of thumb
+# design_results['Flow rate'] = feed.F_vol * 1000 / 3600  # m3/hr - L/s
 class ProteinUltrafiltration(bst.Unit): # refer[28] during ultrafiltraion feed is in liquid we cant use rortary vaccum filter becuase the feed for RVF is solid
     _N_ins = 1
     _N_outs = 2   # [0] permeate, [1] retentate (protein concentrate)
+    #alos rule of thumb points out Ultrafiltration: see Section 4.22. Particle diameter 0.4 –200 nm; feed solids con-
+# centration I 20 % w/w. pg 170
 
     def _init(self, protein_retention=0.99, salt_retention=0.02):
         self.protein_retention = protein_retention
@@ -510,7 +600,7 @@ class Lyophilizer(Unit):   # used drumdryr= cost and design and run to calcu use
 class HydrogenGasStorageTank(bst.StorageTank):
     """H2 storage tank (BDO costing on BioSTEAM StorageTank)."""
     pass
-TAG_IDs = ('OOO', 'LLL', 'LnLnLn', 'SSS')           
+TAG_IDs = ('OOO', 'LLL', 'LnLnLn', 'SSS','PPP')           
 # @cost('Flow rate', 'Reactor',CE=567, cost=50_000, S=10_000, n=0.7, kW=1.5, BM=4.16,) #TODO update later  assumtion 0. pressure vessel refer diag fig 16.13 and pg 465 (autoclave cost can be used for F_vol till 4000 gal our capcaity is > 25106 so we decided to use cost of pressure vessel1. autoclave cost from the plant economic book Sieder 481 and ~ 1222 gal/hr and Vertical pressurevessels 4.16 table 16.11 from process economics 2. cost from refer [camelina] and scalin exponent for pressure vessel from humbird table 26 , pg 60
 
 from math import pi, ceil
@@ -556,25 +646,51 @@ class Hydrodeoxygenation(bst.Unit, PressureVessel):
                 Reaction('OOO + 3 Hydrogen -> SSS', reactant='OOO', X=1.0),
                 Reaction('LLL + 6 Hydrogen -> SSS', reactant='LLL', X=1.0),
                 Reaction('LnLnLn + 9 Hydrogen -> SSS', reactant='LnLnLn', X=1.0),
+                #PPP already saturated — no rxn
             ])
-            self.cracking_rxn = Reaction(
-                'SSS + 3 Hydrogen -> 3 Stericacid + Propane', reactant='SSS', X=1.0
-            )
+            # self.cracking_rxn = Reaction(
+            #     'SSS + 3 Hydrogen -> 3 Stericacid + Propane', reactant='SSS', X=1.0
+                
+            # )
+            self.cracking_rxns = ParallelReaction([          # was single cracking_rxn
+        Reaction('SSS + 3 Hydrogen -> 3 Stericacid + Propane', reactant='SSS', X=1.0),
+        Reaction('PPP + 3 Hydrogen -> 3 Palmiticacid + Propane', reactant='PPP', X=1.0),
+    ])
             self.ffa_rxns = ParallelReaction([
-                Reaction('Stericacid + 3 Hydrogen -> Octadecane + 2 Water', reactant='Stericacid', X=0.05),
-                Reaction('Stericacid + Hydrogen -> Heptadecane + Water + CO', reactant='Stericacid', X=0.05),
-                Reaction('Stericacid -> Heptadecane + CO2', reactant='Stericacid', X=0.90),
-            ]) #parrallel because when several reactions shared the same reactant selectovity is different refer[4] for conversion rates
+                Reaction('Stericacid + 3 Hydrogen -> Octadecane + 2 Water', reactant='Stericacid', X=0.60), #refer Process simulation and techno-economic analysisof bio-jet fuel and green diesel production —Minimum selling prices
+                Reaction('Stericacid + Hydrogen -> Heptadecane + Water + CO', reactant='Stericacid', X=0.038),
+                Reaction('Stericacid -> Heptadecane + CO2', reactant='Stericacid', X=0.36),
+             #parrallel because when several reactions shared the same reactant selectovity is different refer[4] for conversion rates
+            Reaction('Palmiticacid + 3 Hydrogen -> Hexadecane + 2 Water', reactant='Palmiticacid', X=0.60),
+        Reaction('Palmiticacid + Hydrogen -> Pentadecane + Water + CO', reactant='Palmiticacid', X=0.038),
+        Reaction('Palmiticacid -> Pentadecane + CO2', reactant='Palmiticacid', X=0.36),
+    ])
         else:
             self.rxns=rxns
     def _required_H2_mol(self,feed):
-        ooo,lll,ln,sss=(feed.imol[i] for i in TAG_IDs)
-        h2_for_saturation=3*ooo+ 6*lll +9*ln  #refer[ppt] #TODO check how moles calcuted in the reaction
+        ooo,lll,ln,sss,ppp=(feed.imol[i] for i in TAG_IDs)
+        h2_for_saturation = (
+        3*ooo*self.saturation_rxns.X[0]
+        + 6*lll*self.saturation_rxns.X[1]
+        + 9*ln*self.saturation_rxns.X[2] # for UA multiply with saturation_rxns
+    )  #refer[ppt] #TODO check how moles calcuted in the reaction
         sss_total= ooo + lll+ln+sss
-        h2_for_cracking =3*sss_total
-        stericacid=3*sss_total
-        h2_for_decarboxylation= stericacid*(3*0.05+0.05)
-        return h2_for_saturation+h2_for_cracking+h2_for_decarboxylation
+        ppp_total = ppp
+        Xc_sss, Xc_ppp = self.cracking_rxns.X
+        h2_for_cracking = 3 * sss_total * Xc_sss + 3 * ppp_total * Xc_ppp
+        stericacid = 3 * sss_total * Xc_sss
+        palmiticacid = 3 * ppp_total * Xc_ppp
+        # stericacid=3*sss_total* self.cracking_rxn.X #FFA made by cracking for UA 
+        # X0, X1, X2 = self.ffa_rxns.X
+        # h2_for_ffa = stericacid * (3*X0 + 1*X1 + 0*X2) #replace the hardcoded h2_for_decarboxylation= stericacid*(3*0.05+0.05) for UA
+        # return h2_for_saturation + h2_for_cracking + h2_for_ffa# replace for UAreturn h2_for_saturation+h2_for_cracking+h2_for_decarboxylation
+        Xs = self.ffa_rxns.X
+        h2_for_ffa = (
+           stericacid * (3 * Xs[0] + 1 * Xs[1] + 0 * Xs[2])
+           + palmiticacid * (3 * Xs[3] + 1 * Xs[4] + 0 * Xs[5])
+       )
+        return h2_for_saturation + h2_for_cracking + h2_for_ffa
+
     def _required_catalyst(self,feed):
         oil_mass=sum(feed.imass[i] for i in TAG_IDs)
         return self.catalyst_wt_frac*oil_mass
@@ -586,7 +702,7 @@ class Hydrodeoxygenation(bst.Unit, PressureVessel):
         # catalyst.imass['Pt/Al2O3'] = self._required_catalyst(feed)
         product.mix_from([feed,h2,catalyst],energy_balance=False) #. Real reactors are temperature-controlled, not adiabatic mixers we are not letting the mixture to calcute the etemop from the mixture enthalpy and also the reactor wont operate in the operting temp it will run at some intermediate  T 
         self.saturation_rxns(product)
-        self.cracking_rxn(product)# product formed based on the reaction
+        self.cracking_rxns(product)# product formed based on the reaction
         self.ffa_rxns(product)
         product.T=self.T
         product.P=self.P
@@ -645,7 +761,7 @@ class Hydrodeoxygenation(bst.Unit, PressureVessel):
             
             self.power_utility(self.kW_per_m3 * Design['Total volume'])
 
-paraffin_IDs = ('Octadecane', 'Heptadecane')
+paraffin_IDs = ('Octadecane', 'Heptadecane','Hexadecane','Pentadecane','Tridecane','Tetradecane')
 
 # @cost('Volume', 'Reactor',CE=567, cost=2250, n=0.58, kW=1.5, BM=4.16,)#cost from refer [camelina] and scalin exponent for pressure vessel from humbird table 26 , pg 60 for 2 price TCI was very high so we used autoclave cost
 class Hydrocracking(bst.Unit, PressureVessel):
@@ -694,37 +810,52 @@ class Hydrocracking(bst.Unit, PressureVessel):
         # Literature pathway conversions (molar % as fraction)
         # C17: eq9=50.4, eq10=17.3, eq11=2.0
         # C18: eq9=4.9,  eq10=41.9, eq11=13.9, eq12=23.3
+        # Eq. (9)  CnH2n+2 + H2 → C(n-3)H2n-4 + C3H8   (n = 13–18)
         self.hck_rxns = ParallelReaction([
             Reaction('Octadecane + Hydrogen -> Pentadecane + Propane',
                      reactant='Octadecane', X=0.049),
+            Reaction('Pentadecane + Hydrogen -> Dodecane + Propane', reactant='Pentadecane', X=0.513),
+            Reaction('Tridecane + Hydrogen -> Decane + Propane', reactant='Tridecane', X=0.058),
             Reaction('Heptadecane + Hydrogen -> Tetradecane + Propane',
                      reactant='Heptadecane', X=0.504),
-
+           Reaction('Hexadecane + Hydrogen -> Tridecane + Propane', reactant='Hexadecane', X=0.371),
+           Reaction('Tetradecane + Hydrogen -> Undecane + Propane', reactant='Tetradecane', X=0.617),
+           
+           #eq:10 
             Reaction('Octadecane + Hydrogen -> Decane + Octane',
                      reactant='Octadecane', X=0.419),
             Reaction('Heptadecane + Hydrogen -> Nonane + Octane',
                      reactant='Heptadecane', X=0.173),
-
+#eq:11
             Reaction('Octadecane + Hydrogen -> Undecane + Heptane',
                      reactant='Octadecane', X=0.139),
             Reaction('Heptadecane + Hydrogen -> Decane + Heptane',
                      reactant='Heptadecane', X=0.020),
-
+#eq:12
             Reaction('Octadecane + Hydrogen -> 2 Nonane',
                      reactant='Octadecane', X=0.233),
+            Reaction('Hexadecane + Hydrogen -> 2 Octane',
+             reactant='Hexadecane', X=0.180),   # C16 "other" 18%
+
         ])
         self.isom_rxns = ParallelReaction([
-    # n = 8–16 ([30] table 4) iso C7=0 same refernce
+    # n = 8–16 ([30] table 4) iso C7=0 same refernce 
+    #TODO since we have heptane it should pass to the isomerization but as the converison % npt available in the refernces we didnt consider but later we have any ref we can 
     Reaction('Octane -> IsoOctane',             reactant='Octane',       X=0.90),
     Reaction('Nonane -> IsoNonane',             reactant='Nonane',       X=0.88),
     Reaction('Decane -> IsoDecane',             reactant='Decane',       X=0.90),
     Reaction('Undecane -> IsoUndecane',         reactant='Undecane',     X=0.90),
     # Reaction('Dodecane -> IsoDodecane',         reactant='Dodecane',     X=0.068),
     # Reaction('Tridecane -> IsoTridecane',       reactant='Tridecane',    X=0.076),
+    Reaction('Dodecane -> IsoDodecane',       reactant='Dodecane',     X=0.90),  # was wrong 0.068
+    Reaction('Tridecane -> IsoTridecane',     reactant='Tridecane',    X=0.90),
+  
     Reaction('Tetradecane -> IsoTetradecane',   reactant='Tetradecane',  X=0.539),
     Reaction('Pentadecane -> IsoPentadecane',   reactant='Pentadecane',  X=0.272),
+    Reaction('Hexadecane -> IsoHexadecane',   reactant='Hexadecane',   X=0.06), 
    # Reaction('Hexadecane -> IsoHexadecane',     reactant='Hexadecane',   X=0.100),
     # n = 17–18 ( table 4 [30])
+    
     Reaction('Heptadecane -> IsoHeptadecane',     reactant='Heptadecane',  X=0.126),
     Reaction('Octadecane -> IsoOctadecane',     reactant='Octadecane',   X=0.189),
 ])
@@ -733,9 +864,14 @@ class Hydrocracking(bst.Unit, PressureVessel):
         return sum(r.X for r in self.hck_rxns if r.reactant == reactant)
 
     def _required_H2_mol(self, feed):
-        n18 = feed.imol['Octadecane']
-        n17 = feed.imol['Heptadecane']
-        return n18 * self._X_sum('Octadecane') + n17 * self._X_sum('Heptadecane')
+        # Sum H2 for every hydrocracking reaction (1 mol H2 per mol reactant converted).
+        # Must include C13–C16, not only C17/C18 — otherwise soybean (more palmitic → C16)
+        # and cascade intermediates trip InfeasibleRegion: Hydrogen conversion > 100%.
+        return sum(
+            float(feed.imol[r.reactant]) * float(r.X)
+            for r in self.hck_rxns
+            if r.reactant in feed.chemicals.IDs
+        )
 
     def _required_catalyst(self, feed):
         paraffin_mass = sum(feed.imass[i] for i in paraffin_IDs)

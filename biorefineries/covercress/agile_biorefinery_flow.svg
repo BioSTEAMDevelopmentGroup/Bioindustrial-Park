@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="650" viewBox="0 0 1240 650" role="img" aria-labelledby="title desc">
+  <title id="title">Agile biorefinery feed and product flows</title>
+  <desc id="desc">Soybean and covercress feed the biorefinery. Output arrow widths represent percent of total feed.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#236b85"/>
+    </marker>
+    <marker id="arrow-small" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#236b85"/>
+    </marker>
+  </defs>
+  <rect width="1240" height="650" fill="#fff"/>
+  <text x="54" y="48" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#17324d">Agile biorefinery flows</text>
+  <text x="54" y="76" font-family="Arial, sans-serif" font-size="14" fill="#657789">Arrow widths are proportional to feed share or product yield (% of total feed).</text>
+
+  <!-- Feed arrows: 76.92% soybean and 23.08% covercress. -->
+  <text x="60" y="177" font-family="Arial, sans-serif" font-size="18" font-weight="600" fill="#17324d">Soybean</text>
+  <text x="60" y="202" font-family="Arial, sans-serif" font-size="14" fill="#657789">76.92% of feed</text>
+  <line x1="170" y1="190" x2="374" y2="190" stroke="#35767f" stroke-width="38.46" stroke-linecap="butt" marker-end="url(#arrow)"/>
+
+  <text x="60" y="344" font-family="Arial, sans-serif" font-size="18" font-weight="600" fill="#17324d">Covercress</text>
+  <text x="60" y="369" font-family="Arial, sans-serif" font-size="14" fill="#657789">23.08% of feed</text>
+  <line x1="170" y1="358" x2="374" y2="358" stroke="#4d7e53" stroke-width="11.54" stroke-linecap="butt" marker-end="url(#arrow)"/>
+
+  <!-- Facility block and a simple factory mark. -->
+  <rect x="390" y="154" width="260" height="250" rx="12" fill="#b9e5ad"/>
+  <text x="520" y="188" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#315a3a">AGILE BIOREFINERY</text>
+  <path d="M450 350 V270 L488 298 V270 L526 298 V270 L564 298 V236 H588 V298 H610 V350 Z" fill="#4c79d0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="472" y="312" width="117" height="25" fill="#fff" stroke="#d7e5ff" stroke-width="3"/>
+  <path d="M501 312 V337 M530 312 V337 M559 312 V337 M472 324.5 H589" stroke="#4c79d0" stroke-width="3"/>
+
+  <!-- Product yields (% of feed), from agile_biorefinery_sankey.py. -->
+  <g font-family="Arial, sans-serif" fill="#17324d">
+    <text x="1018" y="111" font-size="17" font-weight="600">SAF</text>
+    <text x="1018" y="132" font-size="13" fill="#657789">8.11%</text>
+    <line x1="650" y1="119" x2="1000" y2="119" stroke="#f98f60" stroke-width="4.055" stroke-linecap="butt" marker-end="url(#arrow-small)"/>
+
+    <text x="1018" y="201" font-size="17" font-weight="600">Protein isolate</text>
+    <text x="1018" y="222" font-size="13" fill="#657789">19.00%</text>
+    <line x1="650" y1="209" x2="1000" y2="209" stroke="#a280b9" stroke-width="9.5" stroke-linecap="butt" marker-end="url(#arrow-small)"/>
+
+    <text x="1018" y="291" font-size="17" font-weight="600">Propane</text>
+    <text x="1018" y="312" font-size="13" fill="#657789">1.76%</text>
+    <line x1="650" y1="299" x2="1000" y2="299" stroke="#79bf82" stroke-width="1.5" stroke-linecap="butt" marker-end="url(#arrow-small)"/>
+
+    <text x="1018" y="381" font-size="17" font-weight="600">Naphtha</text>
+    <text x="1018" y="402" font-size="13" fill="#657789">4.24%</text>
+    <line x1="650" y1="389" x2="1000" y2="389" stroke="#60c1cf" stroke-width="2.5" stroke-linecap="butt" marker-end="url(#arrow-small)"/>
+
+    <text x="1018" y="471" font-size="17" font-weight="600">Green diesel</text>
+    <text x="1018" y="492" font-size="13" fill="#657789">3.13%</text>
+    <line x1="650" y1="479" x2="1000" y2="479" stroke="#a75f3e" stroke-width="2" stroke-linecap="butt" marker-end="url(#arrow-small)"/>
+
+    <text x="1018" y="561" font-size="17" font-weight="600">Biomass to boiler</text>
+    <text x="1018" y="582" font-size="13" fill="#657789">44.49%</text>
+    <line x1="650" y1="569" x2="1000" y2="569" stroke="#4d7e53" stroke-width="22.25" stroke-linecap="butt" marker-end="url(#arrow)"/>
+  </g>
+</svg>

@@ -16,31 +16,38 @@ from biosteam import preferences
 import numpy as np
 from biorefineries.cellulosic import create_facilities
 from biosteam import SystemFactory
+from biosteam import System
 from biorefineries.covercress import units_oil 
 from biorefineries.covercress.chemicals_cc import create_covercress_chemicals
 from biorefineries.covercress.process_settings import price, CFs, chem_index, _GDP_2007_to_2010,_lps
 from biosteam.units import LLEUnit
 from thermosteam import indexer, equilibrium, settings
 from biorefineries.corn.units import SlurryMixTank
-__all__=('create_covercress_oil_sys')
+__all__=('create_covercress_oil_sys',)
 bst.preferences.update(flow = 'kg/hr',composition = True)
 chemicals = create_covercress_chemicals()
 bst.settings.set_thermo(chemicals)
-T_PREHEAT_K = 35.0 + 273.15 #-refer[4]
-T_DRYER_FLAKES_K = 85.0 + 273.15  #-refer[4] design target; align with DrumDryer API
+# T_PREHEAT_K = 35.0 + 273.15 #-refer[4]
+# T_DRYER_FLAKES_K = 85.0 + 273.15  #-refer[4] design target; align with DrumDryer API
 debris_frac = 0.015 #-refer[4]
-hexane_mass_ratio = 1.5*0.66 #TODO (update)check exact hexane ratio  from the refer[ppt] assume 3:1 v/w for 1 Kg 3 L of hexane required and at 25 °C density of hexane is 0.66 Kg/L thus the solvent ratio from the formula--> solvent required in Kg= feed mass*3L/Kg*density of hexane
+# hexane_mass_ratio = 1.0 #refer ref excel
 # Extraction specs
 solvent_ID = 'Hexane'
+# System settings
+# System.converge_method = 'wegstein'
+# System.default_maxiter = 100
+# System.default_molar_tolerance = 0.01
+# System.default_relative_molar_tolerance = 0.0001 # supersedes absolute tolerance
+# System.strict_convergence = True 
 # Mass fraction of *lipids* in miscella (miscella = lipids + solvent in this model).
 # 0.25 => 25 % "oil" in miscella, 75 % hexane by mass.
-miscella_lipid_mass_frac = 0.25
+# miscella_lipid_mass_frac = 0.25
 # Cake-side extraction parameter (SolventExtraction.residual_oil_mass_fraction).
-residual_oil_in_cake = 0.01
+# residual_oil_in_cake = 0.01
 # Wet-cake hexane holdup (SolventExtraction.solvent_mass_fraction_in_cake); set None to disable.
-solvent_mass_frac_in_cake = 0.30
+# solvent_mass_frac_in_cake = 0.30
 #TODO temp set is 300 ° k for inlet covercress but later update from 110 C to 300 K by setting heat utility
-total_feed = 13_310        # kg/hr total at gate assumed pennycress refer[4]
+total_feed = 2548    # kg/hr total at gate assumed pennycress refer[4]
 
 feed = bst.Stream(
     'flake_feed',
@@ -56,7 +63,7 @@ lipids = (
      'PL', 'Phospholipid',
      'FFA', 'OleicAcid',
      'MAG', 'MonoOlein', 'DAG', 'DiOlein', 'TAG', 'TriOlein','Tristearin',
-     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn', 'SSS','NHP',
+     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn', 'SSS','NHP','Palmiticacid','PPP'
  )
 
 def screw_press_permeate(chemicals):
@@ -65,8 +72,8 @@ def screw_press_permeate(chemicals):
     water_permeate = 0.2 #TODO later can be changed the fraction of water goes into the oil
     
    
-    s={k:1 for k in solids_retentate if k in chemicals}
-    print("dictionary of all chemicl")
+    s={}
+    # print("dictionary of all chemicl")
     for k in solids_retentate:
         if k in chemicals:
             s[k]=0.0   
@@ -157,29 +164,45 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     )
     
   
-    fresh_solvent =bst.Stream('Hexane_1', phase='l',units='kg/hr',  price=price['Hexane'])
+    fresh_solvent =bst.Stream('Hexane', phase='l',units='kg/hr',  price=price['Hexane'])
  
     T101 = units_oil.HexaneStorageTank('T101', ins=fresh_solvent, outs='hexane_from_storage')
   
     M102 = bst.Mixer('M102', ins=(T101-0,'solvent_recycle'), outs='U201_feed')
 
-    @M102.add_specification(run=False)   # not run=True
+    # @M102.add_specification(run=False)   # not run=True
+    # def adjust_solvent():
+    #     fresh_out, solvent_recycle = M102.ins
+    #     required_solvent = C102.outs[0].F_mass*1.0
+    #     # if required_solvent <= 0:
+    #     #     required_solvent = raw_seed.F_mass * hexane_mass_ratio
+    
+    #     recycled = solvent_recycle.imass['Hexane']
+    #     if recycled > required_solvent:
+    #         solvent_recycle.imass['Hexane'] = required_solvent
+    #         # recycled = required_solvent
+    #     makeup = max(0.0, required_solvent - recycled)
+        
+    #     T101.ins[0].empty()
+    #     T101.ins[0].imass['Hexane'] = makeup  # Hexane_1
+    #     T101._run()                            # then tank outlet
+    #     M102._run()                            # mix once — NOT M102.run()
+    hexane_mass_ratio = 0.9   # module-level, like S401.mol_solvent_per_mol_carrier
+
+    @M102.add_specification(run=False)
     def adjust_solvent():
-        fresh_out, solvent_recycle = M102.ins
-        required_solvent = C102.outs[0].F_mass * 1.0
-        if required_solvent <= 0:
-            required_solvent = raw_seed.F_mass * hexane_mass_ratio
-    
-        recycled = solvent_recycle.imass['Hexane']
-        if recycled > required_solvent:
-            solvent_recycle.imass['Hexane'] = required_solvent
-            recycled = required_solvent
-    
-        makeup = max(0.0, required_solvent - recycled)
-        T101.ins[0].imass['Hexane'] = makeup   # Hexane_1
-        T101._run()                            # then tank outlet
-        M102._run()                            # mix once — NOT M102.run()
-       
+        req = hexane_mass_ratio * C102.outs[0].F_mass
+        recycle = M102.ins[1]
+        recycled = float(recycle.imass['Hexane'])
+        # if recycled > req:
+        #     recycle.imass['Hexane'] = req
+        #     recycled = req
+        # all recycled hexane is used (never deleted); makeup only covers the shortfall. If recycle > req
+        # (transient during convergence) makeup is 0 and the solvent ratio is briefly above hexane_mass_ratio
+        makeup = T101.ins[0]
+        makeup.imass['Hexane'] = max(0.0, req - recycled)
+        T101._run()
+        M102._run()
 
 
     H102 = bst.HXutility(
@@ -189,47 +212,134 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
            T=60+273,
        )
     # =============================================================================
-    #OIL extraction from cake 
+    #OIL extraction from cake  why not sle ; sle assumes one solids vs liquid solvent and here we have mixture of solids two liquid strean and sle no countercurrent stgaes, we need multi stage
     # =============================================================================
-    U201 = bst.MultiStageMixerSettlers(
+#     U201 = bst.MultiStageMixerSettlers(
+#         'U201',
+#         N_stages=4,   #Refer [25]for Hexane  assumes overall efficiency is 50 %     the refernce 25 used ethanola as the solvent so they attained 99% recovery of oil with 5 stages                # real extractors ~6-8 ideal stages when stage =1, maximum Hexane in miscelle is 7 %
+#         ins=[C102-0, H102-0], #also refer [47], minimm number of stages is 4 for solvent <=1:1
+#         # feed_stages=[0, -1],              # solids in top, fresh solvent bottom (countercurrent) 
+#         outs=['miscella', 'spent_cake'],
+#         # phases=('s', 'l'),
+#         top_chemical='Hexane', # top chemical is extraction solvent
+#         partition_data={
+#             'IDs': ('OOO', 'LLL', 'LnLnLn', 'SSS','Water','NHP',),
+#             # 'K': np.array([5,5,5,5,0.003,5]),
+            
+#            'K': np.array([66.87,65.8,67.62,39.28,0.003,36.47]),  #why hexane not included :oils/water/NHP are what you characterize with partition K; hexane is the carrier. but it should be in the miscelle
+# #             'IDs': ['Cellulose', 'Hemicellulose', 'Lignin', 'Ash', 'Protein', 'Glucose', 'Sucrose','water'],
+# # 'K': np.array([0.00001,0.00001,0.0001,0.0001,  0.0001,     0.0001,      0.0001,0.99]),# this K for water matches the 0.002 % of water in miscelle refer in excel ref and refer[45]
+#             'extract_chemicals': ['Hexane','OOO','LLL','LnLnLn','SSS','Water','NHP'],       # Hexane must be listed (in IDs or extract/raffinate) or MultiStageMixerSettlers drops it; U201_hexane_in_cake then returns 30 wt% to the cake. solvent reports to miscella #commenting because we ar enot forcing hexane into extract let biosteam do lle for liquid but forcfully keep solids in raffinate
+#             'raffinate_chemicals': ['Cellulose','Hemicellulose','Lignin',
+#                                     'Ash','Protein','Glucose','Sucrose'],
+#         },
+#     ) #why K=0 breaks becuase when K=0 the lle uses Exact K = 0 is numerically bad in the phase-fraction (Rashford–Rice) solve refer binary_phase fraction line59-89. ThermoSTEAM even does this in LLE: so in RR eq when k=0 activity for solids =1 whihc makes root fail refer excel ref
+#     #water partiton coefficnet set in such a way that most water goes to cake and according to refe [45] water should be negiligle <0.02
+    
+#   #without partiton coefficent data UNIFAC styke for rigiurs LLE cal fails because if we didnt force solids like protein, cellulose into raffinate (unifac style not suited for solids) euilibrium crsahses, because our feed is mixture of solids an dliquids not liqui liquid so we must use partition coefficent
+
+# #removed hexane partition coeff and let th ebiosteam calc the partiton 
+    
+
+
+#     # Solvent-laden meal leaving the extractor holds 26-30 wt% solvent (Demarco & Gibon 2020, OCL 27:60, section 6.2);
+#     # partition_data sends all hexane to the miscella, so hexane is moved back to the cake after U201 solves
+#     # N_stages is a design decision (fixed); one common lipid partition coefficient K is solved so the
+# # extractor reaches the oil recovery. Triglycerides are fully miscible in hexane, so the same K is used for all lipids.
+#     # Oil recovery 93-97 % ~ 0.5-1 wt% residual oil in meal (Kemper et al. 2014, US 8,668,879 B2; Demarco & Gibon 2020)
+    
+#     cake_hexane_mass_frac = 0.30
+#     @U201.add_specification(run=False)
+#     def U201_hexane_in_cake():
+#         U201._run()
+#         miscella, cake = U201.outs
+#         # set both outlets from the hexane balance (U201._run() does not reset hexane on the cake outlet)
+#         hex_in = sum(i.imass['Hexane'] for i in U201.ins)
+#         hex_cake = cake_hexane_mass_frac / (1 - cake_hexane_mass_frac) * (cake.F_mass - cake.imass['Hexane'])
+#         hex_cake = min(hex_cake, hex_in)
+#         cake.imass['Hexane'] = hex_cake
+#         miscella.imass['Hexane'] = hex_in - hex_cake
+     # =============================================================================
+# OIL extraction from cake
+# MultiStageMixerSettlers (not SLE): solids + liquids, countercurrent stages.
+# Partition data required: UNIFAC LLE is for liquid-liquid, not solids in feed.
+# K=0 is numerically bad in Rashford-Rice; put solids in raffinate_chemicals.
+# =============================================================================
+    U201 = units_oil.SolventExtractor(
         'U201',
-        N_stages=6,   #Refer [25]for Hexane  assumes overall efficiency is 50 %                   # real extractors ~6-8 ideal stages when stage =1, maximum Hexane in miscelle is 7 %
+        N_stages=4,  # ref [47]: min ~4 stages for solvent <= 1:1; ~50% stage efficiency
         ins=[C102-0, H102-0],
-        # feed_stages=[0, -1],              # solids in top, fresh solvent bottom (countercurrent) 
+        # feed_stages=[0, -1],  # cake top, solvent bottom (default countercurrent)
         outs=['miscella', 'spent_cake'],
-        # phases=('s', 'l'),
+        top_chemical='Hexane',
         partition_data={
-            'IDs': ('OOO', 'LLL', 'LnLnLn', 'SSS','Hexane','Water','NHP'),
-            'K': np.array([6.41E+05,6.41E+05,6.41E+05,6.41E+05,1.8,0.25,0]),  #as per calc hexane partila coefficent is 1.8 for maintian 52 % hexane in misceele  # ideal leaching: oil conc. equal in miscella & retained liquid
-            # 'extract_chemicals': ['Hexane'],       # solvent reports to miscella
-            'raffinate_chemicals': ['Cellulose','Hemicellulose','Lignin',
-                                    'Ash','Protein','Glucose','Sucrose'],
+            # Oils/water/NHP have finite K; Hexane is carrier (not in IDs).
+            'IDs': ('OOO', 'LLL', 'LnLnLn', 'SSS', 'Water', 'PPP','NHP'),
+            # Placeholders; lipid K overwritten by oil-recovery solve. Water K stays.
+            'K': np.array([50., 50., 50., 50., 0.003,50, 50.]),
+            # Only Hexane forced to extract. Oils/Water/NHP must NOT be here or
+            # recovery is always ~100% and the K solve is meaningless.
+            'extract_chemicals': ['Hexane'],
+            'raffinate_chemicals': [
+                'Cellulose', 'Hemicellulose', 'Lignin',
+                'Ash', 'Protein', 'Glucose', 'Sucrose',
+            ],
         },
     )
-
-
-
-
-
+    # Water K ~0.003 -> miscella water << 0.02 wt% (ref [45]).
+    # Oil recovery 93-97% ~ 0.5-1 wt% residual oil in meal
+    # (Kemper et al. 2014; Demarco & Gibon 2020). N_stages fixed; solve one lipid K.
+    U201.oil_recovery = 0.95  # UA parameter (try 0.93-0.97)
+    lipid_index = [0, 1, 2, 3, 5,6]  # OOO, LLL, LnLnLn, SSS, NHP (skip Water)
+    oil_IDs = ('OOO', 'LLL', 'LnLnLn', 'SSS','PPP')
+    # Spent meal holds 26-30 wt% solvent (Demarco & Gibon 2020, OCL 27:60 §6.2).
+    # extract_chemicals sends all Hexane to miscella; move 30 wt% back to cake after.
+    cake_hexane_mass_frac = 0.30
+    
+    @U201.add_bounded_numerical_specification(x0=0.1, x1=200., xtol=1e-4, ytol=1e-5,checkbounds=False)
+    def U201_oil_recovery(K):
+        U201.partition_data['K'][lipid_index] = K #follows like how we tune V for evaporator to get final outlet target conc
+        U201._run()
+        oil_in = sum(i.imass[oil_IDs].sum() for i in U201.ins)
+        if oil_in <= 0:
+            return 0.
+        return U201.outs[0].imass[oil_IDs].sum() / oil_in - U201.oil_recovery
+    
+    @U201.add_specification(run=False)
+    def U201_hexane_in_cake():
+        miscella, cake = U201.outs
+        hex_in = sum(i.imass['Hexane'] for i in U201.ins)
+        hex_cake = (
+            cake_hexane_mass_frac / (1 - cake_hexane_mass_frac)
+            * (cake.F_mass - cake.imass['Hexane'])
+        )
+        hex_cake = min(hex_cake, hex_in)
+        cake.imass['Hexane'] = hex_cake
+        miscella.imass['Hexane'] = hex_in - hex_cake
+#splitter is used to include the loss of hexane during extraction
     S100 = bst.Splitter('S100', ins=U201-0, outs=('hexane_loss_m','miscella_to_recovery'), split={'Hexane': 0.0})
     S101 = bst.Splitter('S101', ins=U201-1, outs=('hexane_loss_c','cake_to_DT'), split={'Hexane': 0.0})
     M100 = bst.Mixer('M100', ins=(S100-0, S101-0), outs='hexane_loss_total')
-    alpha = 0.5
+    alpha = 0.5 # assuming the split is 50 % into miscelle and cake
     Hex = chemicals.index('Hexane')
+    S101.loss=0.50 #0.2–0.6 kg hexane per ton of soybeans processed,
+    # each splitter sets its own loss before it runs, so the miscella-side loss is removed before E101 uses S100's outlet
+    # (a single spec on S101 re-ran S100 after E101 had already used it, booking the loss without removing it)
+    @S100.add_specification(run=False)
+    def set_hexane_loss_miscella():
+        target_loss = S101.loss * C101.ins[0].F_mass / 1000.0 # refer ecxel ref for loss (/1000 is to convert to metric ton as in lit)
+        loss_m = alpha * target_loss
+        hex_m = S100.ins[0].imass['Hexane']
+        S100.split[Hex] = 0.0 if hex_m <= loss_m else min(1.0 - 1e-6, loss_m / hex_m) #split must be in [0,1]
+        S100._run()
     @S101.add_specification(run=False)
     def set_hexane_loss():
-        target_loss = 0.5 * feed.F_mass / 1000.0
-        loss_m = alpha * target_loss
+        target_loss = S101.loss * C101.ins[0].F_mass / 1000.0
         loss_c = (1 - alpha) * target_loss
-        hex_m = S100.ins[0].imass['Hexane']
         hex_c = S101.ins[0].imass['Hexane']
-        fm = 0.0 if hex_m <= loss_m else min(1.0 - 1e-6, loss_m / hex_m)
-        fc = 0.0 if hex_c <= loss_c else min(1.0 - 1e-6, loss_c / hex_c)
-        S100.split[Hex] = fm
-        S101.split[Hex] = fc
-        S100._run()
+        S101.split[Hex] = 0.0 if hex_c <= loss_c else min(1.0 - 1e-6, loss_c / hex_c)
         S101._run()
-        M100._run()   
+        M100._run()
     F101 = units_oil.Desolventizer(
            'F101',
            ins=(S101-1, 'dryer_gas', 'Steam'),
@@ -237,8 +347,26 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
            split={solvent_ID: 0.99},
            moisture_content=0.01,
            T=110.0 + 273.15,
+           P=101325,                   # DTDC runs near atmospheric (DrumDryer default is 10 atm)
            utility_agent='Steam',
        )
+    # Residual hexane in desolventized meal <250 ppm in modern plants (Demarco & Gibon 2020, OCL 27:60, Table 2)
+    meal_hexane_ppm = 250.
+    # DTDC strips with steam; air only leaks into the solvent system: 1-2.5 m3 air/t seed
+    # (Bunge 2007, as cited in Roque et al., IST/Iberol); upper bound used. DrumDryer would otherwise add R*evaporation of air
+    air_m3_per_t_seed = 2.5
+    @F101.add_specification(run=False)
+    def F101_residual_hexane_in_meal():
+        F101._run()
+        air, meal, vapor = F101.ins[1], F101.outs[0], F101.outs[1]
+        air_kg = air_m3_per_t_seed * C101.ins[0].F_mass / 1000. * 1.293   # 1.293 kg/m3 air at 0 °C, 1 atm
+        vapor.imass['N2'] -= air.imass['N2']; vapor.imass['O2'] -= air.imass['O2']
+        air.imass['N2'] = 0.77 * air_kg; air.imass['O2'] = 0.23 * air_kg   # air mass fractions
+        vapor.imass['N2'] += air.imass['N2']; vapor.imass['O2'] += air.imass['O2']
+        hex_meal = meal_hexane_ppm * 1e-6 * (meal.F_mass - meal.imass['Hexane'])
+        hex_moved = max(0., meal.imass['Hexane'] - hex_meal)   # only strip down to the residual, never add hexane
+        meal.imass['Hexane'] -= hex_moved
+        vapor.imass['Hexane'] += hex_moved
 
 
     H103 = units_oil.MealCooler(
@@ -248,20 +376,27 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         T=30.0 + 273.15,cool_only=True,
     ) 
     
-    E101=bst.MultiEffectEvaporator('E101', ins=S100-1, outs=('E101_l','E101_g'), P=(101325, 73581, 50892, 32777, 20000), V=0.5, V_definition='First-effect',chemical='Hexane',flash=False)
-    E101.target_conc=0.98 #refer[20]
-    @E101.add_bounded_numerical_specification(x0=1e-3, x1=1.0 - 1e-3, xtol=1e-4, ytol=1e-4, x=0.5)
+    E101=bst.MultiEffectEvaporator('E101', ins=S100-1, outs=('E101_l','E101_g'), P=(101325, 73581, 50892, 32777, 20000), V=0.5, V_definition='First-effect',chemical='Hexane',flash=False)# if flash=true all volatilizes will vpaorize we need onlyhexane to evaporate
+    #first evaporator uses the V and following evaporators utilizes the heat from the preceeding evaporators and also pressure (cascade effect)and finallly it achieves 96 %, in overll target con wil achieve from end to end not in first effect,First-effect:  V₁ = V (you set)     →  V₂, V₃, … from energy cascade
+# Overall:       V₁ + V₂ + … = V    - solver finds V₁ that makes that true
+    E101.target_conc=0.96 #refer[20] --> The concentrated miscella exiting the second-stage evaporator is generally 95–98% oil and 2–5% solvent, and approximately 95–110 °C.
+
+
+    @E101.add_bounded_numerical_specification(x0=1e-3, x1=1.0 - 1e-3, xtol=1e-3, ytol=1e-3, x=0.5,maxiter=100,checkbounds=False)
     def E101_V(V):
         if E101.ins[0].imol['Hexane'] <= 0:
-            return 0.0
+            return 0.0 #for earlier failed/partial passes
         E101.V=V
         E101._run()
         out_mass = E101.outs[0]
-        mass_oil =E101.outs[0].imass['OOO']+E101.outs[0].imass['LLL']+ E101.outs[0].imass['LnLnLn']+E101.outs[0].imass['SSS']+E101.outs[0].imass['NHP']
-        return mass_oil/out_mass.F_mass-E101.target_conc
+        # mass_oil =E101.outs[0].imass['OOO']+E101.outs[0].imass['LLL']+ E101.outs[0].imass['LnLnLn']+E101.outs[0].imass['SSS']+E101.outs[0].imass['NHP']
+        mass_oil = sum(E101.outs[0].imass[i] for i in
+               ('OOO', 'LLL', 'LnLnLn', 'SSS', 'PPP', 'NHP'))
+        den = out_mass.F_mass - out_mass.imass['Water']   # oil+hexane (+other non-water)
+        return mass_oil / den - E101.target_conc #oil con with water free basis
     # E101.run_after_specifications = True
     E101_P0=bst.Pump('E101_P0',ins=E101-0,P=101325,)
-    E101_P1=bst.IsothermalCompressor('E101_P1',ins=E101-1,P=101325,)
+    E101_P1=bst.Pump('E101_P1',ins=E101-1,P=101325,)
     steam = bst.Stream(
     'steam',
      Water=10,            
@@ -272,45 +407,121 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     price=_lps.regeneration_price,   # from process setting
  )
    
-    K_strip = np.array([
-    # 2, #refer https://pubs.acs.org/doi/10.1021/acsomega.1c07044
-    27, 
-    #27,   # Hexane  strongly vapor refer [22] for activity coefficent and then calculated the partition coefficient
-    11.56, #NBwhen i fix the K no need to bound specs for steam flowrate so now stripper does the job
-    #141,   # Water   strongly vapor #TODO refernce required waterhas theoreticaly high activity coefficnet for imscible mixture  and following fatty acids has very 
-    1e-5,   # OOO  strongly liquid
-    1e-5,   # LLL
-    1e-5,   # LnLnLn # Tb of Linolenic is less than all TAG which is greater than >600 , reason why Linolenic is identified in the overhead
-    1e-5,   # SSS
-    1e-5,   # TODO update NHP K
-])
-    E102 = bst.Stripper(
-    'E102',
-     N_stages=7,# refer[23]        
-    ins=[E101_P0-0,steam], # refer 18
-    outs=['strip_overhead', 'stripped_oil'],#solute =water because already majority of hexane removed uisng MEE so other majority component is water that must removed so we use solute =water to calculate the internal calcs like stage efficiency etc also also its boiling boint is >hexane thus it would be partitoned in significant amount is both phases  
-    P=6000,T=110+273, #110 as per literature and activity coefficent for 110 °C is 0.572 
-    solute="Water",  partition_data={
-          'IDs': ['Hexane', 'Water', 'OOO', 'LLL', 'LnLnLn', 'SSS','NHP'],'K':K_strip,
-        'vapor_chemicals': ['Hexane', 'Water'],
-          'liquid_chemicals': ['OOO', 'LLL', 'LnLnLn', 'SSS','NHP'],
-      },
-)    
-    E102.x_hex_target=0.003 #refer[excel] 0.3 wt % residual hexane
- 
+    # Miscella finishing: steam + vacuum flash (UA-stable stand-in for steam stripper).
+    # Flash Q covers oil sensible heat + Hexane vaporization (no separate H111).
+    # P/T from Diaz-Tovar 2010 Table 3; residual Hexane target 0.3 wt% (system_oil / excel).
+#     E102_T = 110 + 273.15
+#     E102_P = 70000
+#     E102 = bst.Stripper(
+#     'E102',
+#      N_stages=7,# refer[23]        
+#     ins=[E101_P0-0,steam], # refer 18
+#     outs=['strip_overhead', 'stripped_oil'],#solute =water because already majority of hexane removed uisng MEE so other majority component is water that must removed so we use solute =water to calculate the internal calcs like stage efficiency etc also also its boiling boint is >hexane thus it would be partitoned in significant amount is both phases  
+#     P=6000,T=110+273, #110 as per literature and activity coefficent for 110 °C is 0.572 
+#     solute="Water",  partition_data={
+#           'IDs': ['Hexane', 'Water', 'OOO', 'LLL', 'LnLnLn', 'SSS','NHP'],'K':K_strip,
+#         'vapor_chemicals': ['Hexane', 'Water'],
+#           'liquid_chemicals': ['OOO', 'LLL', 'LnLnLn', 'SSS','NHP'],
+#       },
+# )    
+#     E102.x_hex_target=0.003
+#     # Stripping factor S = K*V/L for steam dose (Douglas / Seider heuristic ~1.2–2)
+#     E102.stripping_factor = 1.5
+
+#     @E102.add_specification(run=False)
+#     def E102_oil_to_product():
+#         feed_oil, stm = M102_strip.ins
+#         if feed_oil.isempty() or feed_oil.F_mol <= 0:
+#             stm.empty()
+#             M102_strip._run()
+#             E102._run()
+#             return
+#         oil_kmol = feed_oil.F_mol - feed_oil.imol['Hexane'] - feed_oil.imol['Water']
+#         K_hexane = feed_oil.chemicals.Hexane.Psat(E102_T) / E102_P
+#         stm.imol['Water'] = max(0.0, E102.stripping_factor * oil_kmol / max(K_hexane, 1e-12))
+#         stm.phase = 'g'
+#         stm.T = E102_T
+        
+#         E102._run()
+#         vapor, oil = E102.outs
+#         vapor.phase = 'g'
+#         oil.phase = 'l'
+#         for ID in ('OOO', 'LLL', 'LnLnLn', 'SSS'):
+#             oil.imass[ID] += vapor.imass[ID]
+#             vapor.imass[ID] = 0.0
+#         # Enforce Hexane mass fraction in stripped oil = x_hex_target (0.003)
+#         hex_oil = oil.imass['Hexane']
+#         non_hex = oil.F_mass - hex_oil
+#         if non_hex > 0 and E102.x_hex_target < 1.0:
+#             hex_max = E102.x_hex_target * non_hex / (1.0 - E102.x_hex_target)
+#             if hex_oil > hex_max:
+#                 vapor.imass['Hexane'] += hex_oil - hex_max
+#                 oil.imass['Hexane'] = hex_max
+    #oleochemical used short cut column to remove heptane from fatty acids and alsomatches biodiesel “vacuum dryer”)
+    # After E101_P0; no steam required
+    # E102 = bst.SplitFlash(
+    #     'E102',
+    #     ins=E101_P0-0,
+    #     outs=('strip_overhead', 'stripped_oil'),
+    #     order=('Hexane', 'Water', 'OOO', 'LLL', 'LnLnLn', 'SSS', 'NHP'),
+    #     # fraction of each chemical to vapor [0]
+    #     split=(0.999, 0.99, 0.0001, 0.0001, 0.0001, 0.0001, 0.0001),
+    #     P=70000,      # ~0.7 bar (or 10000 like biodiesel F401)
+    #     T=110 + 273.15,
+    #     Q=0,
+    # )
+    # E102.line = 'Vacuum miscella dryer'
+    E102 = bst.Flash(
+        'E102',
+        ins=E101_P0-0,
+        outs=('strip_overhead', 'stripped_oil'),
+        # order=('Hexane', 'Water', 'OOO', 'LLL', 'LnLnLn', 'SSS', 'NHP'),
+        # fraction of each chemical to vapor [0]
+        # split=(0.999, 0.99, 0.0001, 0.0001, 0.0001, 0.0001, 0.0001),
+        P=30000,      # ~0.7 bar (or 10000 like biodiesel F401)
+        T=130 + 273.15, # for the oil hexane mixture it should boil more than 100 refer excel refer [46]
+        # Q=0,
+    )
+    E102.line = 'Vacuum miscella dryer'
+    E102.x_hex_target = 0.003
+    
     @E102.add_specification(run=False)
-    def E102_oil_to_product():
+    def E102_hex_target():
         E102._run()
         vapor, oil = E102.outs
-        lipids = ('OOO', 'LLL', 'LnLnLn', 'SSS')
-        vapor.phase = 'g'
-        oil.phase = 'l'
-        for ID in lipids:
-            oil.imass[ID] += vapor.imass[ID]
-            vapor.imass[ID] = 0. # why we force all oil in the vpor is 0 because it found linolenic acid is present in the overhead because we treat TAG as freefatty acids so it has low boiling point compare to TAG (to match the real world vacuum stripping of miscelle)
-        # P = vapor.P
-        # vapor.vle(P=P, V=1.0)
-        # oil.vle(P=P, V=0.0)  # calculates vle at given V and P refer tutorial VLE
+        # optional polish to exact 0.3 wt% Hexane in oil
+        hex_oil = oil.imass['Hexane']
+        non_hex = oil.F_mass - hex_oil
+        if non_hex > 0:
+            hex_max = E102.x_hex_target * non_hex / (1 - E102.x_hex_target)
+            if hex_oil > hex_max:
+                vapor.imass['Hexane'] += hex_oil - hex_max
+                oil.imass['Hexane'] = hex_max
+#     E102 = bst.ShortcutColumn( #stripper failed becuase . K_strip (partition data) — needed for the chemistry
+#     'E102',
+#     ins=E101_P0-0,
+#     outs=('strip_overhead', 'stripped_oil'),
+#     LHK=('Hexane', 'OOO'),   # or 'LLL' if preferred heavy key
+#     Lr=0.99,                 # Hexane recovery to distillate
+#     Hr=0.99,                 # oil recovery to bottoms
+#     P=70000,
+#     k=1.5,
+#     partial_condenser=True,
+# )
+#     E102.check_LHK = False
+#     E102.x_hex_target = 0.003
+    
+#     @E102.add_specification(run=False)
+#     def E102_hex_target():
+#         E102._run()
+#         vapor, oil = E102.outs
+#         hex_oil = oil.imass['Hexane']
+#         non_hex = oil.F_mass - hex_oil
+#         if non_hex > 0:
+#             hex_max = E102.x_hex_target * non_hex / (1 - E102.x_hex_target)
+#             if hex_oil > hex_max:
+#                 vapor.imass['Hexane'] += hex_oil - hex_max
+#                 oil.imass['Hexane'] = hex_max
     E102_P0=bst.IsothermalCompressor('E102_P0',ins=E102-0,P=101325)
     H1=bst.HXutility('H1',ins= E102-1, T=273+30)
     E102_P1=bst.Pump('E102_P1',ins=H1-0,P=101325)
@@ -319,12 +530,180 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # =============================================================================
         
 
-    M104=bst.Mixer('M104', ins=(F101-1,E101_P1-0,E102_P0-0),outs='hexane_vapour_with_water_and_noncondensates')
+    # M104=bst.Mixer('M104', ins=(F101-1,E101_P1-0,E102_P0-0),outs='hexane_vapour_with_water_and_noncondensates')
+    M104=bst.Mixer('M104', ins=(F101-1,E102_P0-0,E101_P1-0,''),outs='hexane_vapour_with_water_and_noncondensates') # ins[3]: MO flash overhead (D104)
     
    #cooling of vapours to separate hexane 
-    F104 = bst.Flash('F104', ins=M104-0, outs=('vent_gas', 'condensate'), P=101325,T=273+50) #TODOshould we recycle this vent gas ? and check for appropriate units because in industry they use minerla oil to abosorb the gases
+    F104 = bst.Flash('F104', ins=M104-0, outs=('F104_vent', 'condensate'), P=101325,T=273+25) #TODOshould we recycle this vent gas ? and check for appropriate units because in industry they use minerla oil to abosorb the gases :done
     
-    F104_P=bst.Pump('F104_P',ins=F104-1,outs='solvent_recycle')
+    @F104.add_specification(run=False)
+    def F104_safe_flash():
+        feed = F104.ins[0]
+        if feed.isempty() or feed.F_mol <= 0:
+            F104.outs[0].empty()
+            F104.outs[1].empty()
+            return
+        F104._run() #why we keep gurard, when empty.recycles caused feed empty supose when empty recycle. eg for extraction whole hexane is from recycel so no feed no hexane vpaours 
+    # =============================================================================
+    # Mineral oil system (MOS): vent hexane absorption + vacuum flash regeneration of the mineral oil
+    # =============================================================================
+    # refer [Diaz-Tovar et al. 2010, Braz. J. Chem. Eng. 27(3) Table 3] absorber 5 stages, lean oil 20 °C;
+    # rich oil heated to 75 °C, flash at 0.30 bar (steam stripper replaced by Flash for UA stability); MO = n-C15
+    # refer [Demarco & Gibon 2020, OCL 27:60] vent leaves solvent recovery 50-70 wt% hexane, MOS brings it to <1 wt%
+    # refer [FEDIOL VOC guidance] mineral oil scrubber emissions 0.05-0.15 kg hexane/t seed
+    mineral_oil_ID = 'Pentadecane'   # n-C15 proxy for mineral oil (C15-C40 alkanes/cycloalkanes)
+    # 50 L mineral oil per m3 circulating gas in an industrial soybean plant (Roque et al.; minimum 25 L/m3, Wegner 2000)
+    # mineral_oil_flow = 1350.         # kg/hr circulating mineral oil
+    mineral_oil = bst.Stream('mineral_oil', units='kg/hr', price=price['Mineraloil'])   # makeup; ~0 at steady state (no MO loss modeled)
+    M107 = bst.Mixer('M107', ins=(mineral_oil, 'lean_oil_recycle'), outs='lean_oil_to_absorber')
+    M107.MO_L_per_m3_gas = 25    # UA parameter (25-50 L/m3)
+    M107.MO_loss = 0.005            # fraction of circulating oil replaced per pass (degradation); UA parameter
+    # @M107.add_specification(run=False)
+    # def M107_mineral_oil_makeup():
+    #     makeup, recycle = M107.ins
+    #     makeup.imass[mineral_oil_ID] = max(0., mineral_oil_flow - recycle.imass[mineral_oil_ID])
+    #     M107._run()
+    
+    
+    def mineral_oil_target():
+       gas = F104.outs[0]                              # vent vapour entering A104
+       if gas.isempty(): return 0.
+       V_gas = gas.F_vol                               # m3/hr at vent T, P (30 °C, 1 atm)
+       rho_MO = chemicals[mineral_oil_ID].rho('l', 273.15 + 20, 101325)   # kg/m3 at absorber T
+       return M107.MO_L_per_m3_gas * 1e-3 * V_gas * rho_MO              # L/m3 -> m3/m3 -> kg/hr
+
+    @M107.add_specification(run=False)
+    def M107_mineral_oil_makeup():
+       makeup, recycle = M107.ins
+       makeup.imass[mineral_oil_ID] = max(0., mineral_oil_target() - recycle.imass[mineral_oil_ID])
+       M107._run()
+    A104 = bst.Absorber(
+        'A104',
+        N_stages=5,                    # refer Diaz-Tovar 2010 Table 3 (NABSPC)
+        ins=(M107-0, F104-0),          # lean oil enters top, F104 vent gas bottom
+        outs=('vent_gas', 'rich_oil'),
+        solute='Hexane',
+        T=273.15 + 20,                 # refer Diaz-Tovar 2010 (TABSPC); isothermal (adiabatic run gave unstable T excursions)
+        P=101325,
+    )
+    @A104.add_specification(run=False)
+    def A104_keep_mineral_oil_liquid():
+        # if A104.T is None:   # temperature guard: after a failed sample BioSTEAM rebuilds the stages without T
+        A104.T = 273.15 + 20
+        for stage in A104.stages: stage.set_specification(B=None, Q=None, T=A104.T, P=A104.P) # to set the absorber in isothermal because every failed run take temp non which makes the unit adiabatic
+            #Stage T if temp not fixed the T can jump from T so it failes vle
+#
+        M107_mineral_oil_makeup()      # lean oil always at mineral_oil_flow, even right after empty_recycles() in agile modes
+        # if A104.ins[1].isempty():
+        if A104.ins[1].isempty() or A104.ins[0].isempty() or A104.ins[0].F_mol <= 0:
+            A104.outs[0].empty()
+            A104.outs[1].copy_like(A104.ins[0])
+            return# no vent gas on the first pass after empty_recycles(); column cannot solve without gas
+                   
+        A104._run()
+        vent, rich = A104.outs
+        rich.phase = 'l'#now for this ssytem it reduced to 0.12kg hexane per ton
+        vent.phase = 'g'
+        rich.imass[mineral_oil_ID] += vent.imass[mineral_oil_ID] # real mineral oil (C15-C40) is far less volatile than pure C15
+        vent.imass[mineral_oil_ID] = 0.
+        # M_A104 = bst.Mixer('M_A104', ins=(M107-0, F104-0))
+        # A104 = bst.Splitter('A104', ins=M_A104-0, outs=('vent_gas', 'rich_oil'),
+        #                     split={'N2': 1, 'O2': 1, 'Water': 1, 'Hexane': 0.02, mineral_oil_ID: 0})
+        # A104.vent_target = 0.1    # kg hexane / t seed (FEDIOL 0.05–0.15); UA parameter
+        # @A104.add_specification(run=False)
+        # def A104_vent_emission():
+        #     hexane_in = A104.ins[0].imass['Hexane']
+        #     vent_hexane = A104.vent_target * C101.ins[0].F_mass / 1000.
+        #     A104.isplit['Hexane'] = min(1., vent_hexane / hexane_in) if hexane_in > 0 else 0.
+        #     A104._run()
+    # H110 = bst.HXutility('H110', ins=A104-1, outs='rich_oil_heated', T=273.15 + 75) # refer Diaz-Tovar 2010 (TSTP2)
+    # MO regeneration: vacuum flash (no live steam) — UA-stable stand-in for the steam stripper.
+    # P/T from Diaz-Tovar 2010 (PSTP2 0.30 bar, TSTP2 75 °C). Vent Hexane is a result (FEDIOL 0.05–0.15 kg/t).
+    # H110 = bst.HXutility('H110', ins=A104-1, outs='rich_oil_heated', T=273.15 + 130)
+    rich_oil_preheated = bst.Stream('rich_oil_preheated')
+    # lean_oil_precooled = bst.Stream('lean_oil_precooled')
+    D104 = bst.Flash( #falsh removed 80 %
+        'D104',
+        ins=rich_oil_preheated,
+        outs=('MO_stripper_overhead', 'lean_oil'),
+        P=30000, #refer 0.30 bar (Diaz-Tovar)
+        T=273.15 +130 ,#since 75 deg not stripping hexane from th eminerla oil i changed to 80 why we raise temp use excel refer
+    )
+    # @D104.add_specification(run=False)
+    # def D104_run():
+    #     feed = D104.ins[0]
+    #     if feed.isempty() or feed.imass[mineral_oil_ID] <= 0:
+    #         D104.outs[0].empty()
+    #         D104.outs[1].copy_like(feed)
+    #         return
+    #     D104._run()
+    #     vapor, oil = D104.outs
+    #     oil.imass[mineral_oil_ID] += vapor.imass[mineral_oil_ID]  # C15-C40 MO << volatile than pure C15
+    #     vapor.imass[mineral_oil_ID] = 0.
+    # D104_P0 = bst.IsothermalCompressor('D104_P0', ins=D104-0, outs='MO_stripper_vapor', P=101325)
+    # D104_P0-0-3-M104                   # Hexane vapor back to the condenser
+    
+    # MO regeneration: SplitFlash (no steam) — Hexane to vapor, MO stays liquid
+    # D104 = bst.SplitFlash(
+    #     'D104',
+    #     ins=H110-0,
+    #     outs=('MO_stripper_overhead', 'lean_oil'),
+    #     order=(mineral_oil_ID, 'Hexane', 'Water'),
+    #     split=(0.0001, 0.99, 0.99),  # fraction of each to vapor [0] split of hexane correpsonds to emissions of hexane through vent FEDIOL 0.05–0.15 kg/t).ton of seeds UA range of split is 0.8-0.66 which gives 0.05-0.1
+    #     P=30000,                      # 0.30 bar (Diaz-Tovar)
+    #     T=273.15 + 75,
+    #     Q=0,
+    # )
+    
+    @D104.add_specification(run=False)
+    def D104_run():
+        feed = D104.ins[0]
+        if feed.isempty() or feed.imass[mineral_oil_ID] <= 0:
+            D104.outs[0].empty()
+            D104.outs[1].copy_like(feed)
+            return
+        D104._run()
+        vapor, oil = D104.outs
+        oil.imass[mineral_oil_ID] += vapor.imass[mineral_oil_ID]
+        vapor.imass[mineral_oil_ID] = 0.
+    HX110 = bst.HXprocess(
+        'HX110',
+        ins=(D104-1, A104-1),
+        outs=('lean_oil_cooled' , rich_oil_preheated),
+        
+        phase0='l',
+        phase1='l',
+                                       # pinch approach [K]
+        # T_lim1=273.15+120,                 # optional: cap rich-oil outlet T
+    )
+    S107 = bst.Splitter('S107', ins=HX110-0, outs=(1-M107, 'MO_purge'), split=1.)
+    @S107.add_specification(run=False)
+    def S107_lean_oil_purge():
+        oil = S107.ins[0].imass[mineral_oil_ID]
+        keep = min(oil, mineral_oil_target())
+        S107.split[:] = keep / oil if oil > 0 else 1.
+        S107._run()
+    D104_P0 = bst.IsothermalCompressor('D104_P0', ins=D104-0, outs='MO_stripper_vapor', P=101325)
+    D104_P0-0-3-M104
+    # HX110-0-1-M107
+    # H109 = bst.HXutility('H109', ins=HX110-0, outs=1-M107, T=273.15 + 20) # lean oil cooled back to absorber T
+    # =============================================================================
+    # Water-hexane decanter refer Diaz-Tovar 2010 (DECANT ~26.85 °C): condensed water goes to wastewater
+    # =============================================================================
+    S105 = bst.LiquidsSplitSettler(
+        'S105',
+        ins=F104-1,
+        outs=('dry_hexane', 'decanter_water'),
+        split={'Hexane': 0.9999, 'Water': 0.0005}, # hexane/water mutual solubility is very low (~0.01 wt%)
+    )
+    F104_P=bst.Pump('F104_P',ins=S105-0,outs='solvent_recycle')
+#     H105 = bst.HXutility(
+#     'H105',
+#     ins=F104_P-0,
+#     outs='solvent_recycle',
+#     T=30 + 273.15,   # recycle / storage T — change as needed
+# )
+    
     F104_P-0-1-M102
 
     
@@ -337,15 +716,17 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     #protein extraction unit -->2-stage single-solvent extraction to manufacture the actual protein product refer[27]
     
     G201=units_oil.HammerMill('G201', ins=H103-0,outs='grinded_meal')
-    fresh_nacl  = bst.Stream('fresh_nacl',  phase='s', units='kg/hr',price=price['NaCl'])   # 
+    # fresh_nacl  = bst.Stream('fresh_nacl',  phase='s', units='kg/hr',price=price['NaCl'])   # 
     fresh_NaOH=bst.Stream('fresh_NaOH',units='kg/hr',price=price['NaOH'])
     makeup_water_1 = bst.Stream('makeup_water_1', phase='l',  units='kg/hr', price=price['Makeup water'])
     fresh_enzyme = bst.Stream('fresh_enzyme', units='kg/hr', price=price['enzyme'])
+    naoh_dilution  = bst.Stream('naoh_dilution_water', phase='l', units='kg/hr',
+                           price=price['Makeup water'])
 
    #refer [42] for the enzyme asssited extraction
     # Heat water to enzyme optimum (use 50 °C; set 60 °C if needed)
    
-    M105 = bst.Mixer('M105', ins=(makeup_water_1, ''), outs='extraction_water')
+    M105 = bst.Mixer('M105', ins=(makeup_water_1, ''), outs='extraction_water')# here we didnt cnsider recylce
     @M105.add_specification(run=False)
     def M105_make_extraction_water():
         """
@@ -360,53 +741,52 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         M105.ins[0].imass['Water'] = max(0.0, water_needed - recycled_water)
         # leave recycle as-is (set by S206 / U208 upstream)
         M105._run()
-    H104 = bst.HXutility('H104', ins=M105-0, outs='heated_water', T=50 + 273.15)
+    H104 = bst.HXutility('H104', ins=M105-0, outs='heated_water', T=60 + 273.15)
+    
+# --- 0.5 M NaOH reagent (paper) ---
+# 0.5 mol/L * 0.040 kg/mol = 0.020 kg NaOH / L ≈ 0.020 kg NaOH / kg water
+    M106 = bst.Mixer('M106', ins=(naoh_dilution, fresh_NaOH), outs='NaOH_0p5M')
+    @M106.add_specification(run=False)
+    def M106_make_0p5M_NaOH():
+        water, naoh = M106.ins
+        P = G201.outs[0].imass['Protein']
+        m_NaOH = 0.01 * P          # 0.01kg NaOH per kg protein
+        naoh.imass['NaOH'] = m_NaOH
+        water.imass['Water'] = m_NaOH / 0.020  # kg water for ~0.5 M
+        M106._run()
+
+    
    
  # Slurry MixTank: meal + water 
     T201 = bst.MixTank(
         'T201',
-        ins=(G201-0, H104-0),
-        outs='meal_water_slurry',
+        ins=(G201-0, H104-0,M106-0),
+        outs='ph_adjusted_slurry',
         tau=0.5,                 # ~30 min dissolve (lab)
         
     )
-    T201.line = 'Meal–water mixing'
-    
-        
+    T201.line = 'Meal–dissolve+ph adjust'
+    # @T201.add_specification(run=False)
+    # def T201_spec():
+    #     M105._run()
+    #     H104._run()
+    #     M106._run()
+    #     T201._run()
+    #     T201.outs[0].T = 60+273 # alkaline Protex optimum (Table 1)
+
     # ---------------------------------------------------------------------
-    # 2) SlurryMixTank: pH adjust (NaOH)
+    # Enzyme addition + incubation (NaOH already in T201 via M106 0.5 M)
+    # Do not add a second U202 on T201-0 — that steals the stream from U202E
+    # and breaks agile sequential-modular convergence (alkaline has no such conflict).
     # ---------------------------------------------------------------------
-    U202 = SlurryMixTank(
-        'U202',
-        ins=(T201-0, fresh_NaOH),
-        outs='pH_adjusted_slurry',
-        tau=0.25,
-        
-    )
-    U202.line = 'pH adjustment'
-    
-    @U202.add_specification(run=False)
-    def U202_pH_adjust():
-        slurry, naoh = U202.ins
-        P = G201.outs[0].imass['Protein']
-        M105._run()
-        H104._run()
-        T201._run()
-        naoh.imass['NaOH'] = 0.01 * P              #
-        U202._run()
-    
-    # ---------------------------------------------------------------------
-    # 3) SlurryMixTank: protease addition + incubation
-    # ---------------------------------------------------------------------
-  
     U202E = SlurryMixTank(
         'U202E',
-        ins=(U202-0, fresh_enzyme),
+        ins=(T201-0, fresh_enzyme),
         outs='enzyme_extraction_slurry',
         tau=3.0,                 # 3 h incubation
                    # keep 50–60 °C here (not 90)
     )
-    U202E.line = 'Enzyme-assisted extraction'
+    U202E.line = 'Enzyme-assisted extraction' # refer enzyme assisted extraction here to match with soybean we used soybean recovery yield ~90%
     
     @U202E.add_specification(run=False)
     def U202E_enzyme_dose():
@@ -414,11 +794,22 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         P = G201.outs[0].imass['Protein']
         enzyme.imass['Enzyme'] = 0.05 * P          # 5% on protein
         U202E._run()
+        U202E.outs[0].T = 60+273
    
     # Enzyme kill: heat slurry to 90 °C (10 min at lab;)
-    H106 = bst.HXutility('H106', ins=U202E-0, outs='slurry', T=90 + 273.15)
+    # Regenerative heat recovery (as in pasteurization): hot killed slurry preheats the incoming slurry;
+    # same HXprocess pattern as HX301/HX304 (liquid-liquid, no VLE) so it does not depend on the HXN for these solids streams
+    HX_stream_3 = bst.Stream('HX_stream_3')
+    HX201 = bst.HXprocess('HX201', ins=(HX_stream_3, U202E-0), outs=('killed_slurry_precooled', 'slurry_preheated'), phase0='l', phase1='l')
+    H106 = bst.HXutility('H106', ins=HX201-1, outs='slurry_to_kill', T=90 + 273.15)   # trim heater to enzyme kill T
     # Optional cool before UF (membranes cant hold 90 °C)
-    H107 = bst.HXutility('H107', ins=H106-0, outs='cooled_supernatant', T=40 + 273.15)
+    T202 = bst.MixTank('T202', ins=H106-0, outs=HX_stream_3, tau=10.0/60.0)
+    T202.line = 'Enzyme kill hold'
+    @T202.add_specification(run=False)
+    def T202_kill_hold():
+        T202._run()
+        T202.outs[0].T = 90+273
+    H107 = bst.HXutility('H107', ins=HX201-0, outs='cooled_supernatant', T=40 + 273.15)   # trim cooler
     # Centrifuge: 90% protein -> supernatant  ->split to solids = 0.10
     U203 = bst.SolidsCentrifuge(
         'U203',
@@ -426,10 +817,10 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         outs=('spent_solids', 'protein_supernatant'),  # [0] solids, [1] liquid
         split={
             'Cellulose': 1.0, 'Hemicellulose': 1.0, 'Lignin': 1.0, 'Ash': 1.0,
-            'Protein': 0.10,   # 10% left in solids -> 90% extracted yield calcuted by u.U207.outs[0]/u.G201.outs[0] is ~45 %
+            'Protein': 0.10,   # 10% left in solids -> 90% extracted; overall isolate yield u.U207.outs[0]/u.G201.outs[0] protein is ~89 %
             'Enzyme': 0.0,    # denatured enzyme stays with liquid (to UF permeate)
-            'NaOH': 0.0, 'HCl': 0.0, 'Glucose': 0.0, 'Sucrose': 0.0, 'Hexane': 0.0,
-            'OOO': 0.0, 'LLL': 0.0, 'LnLnLn': 0.0, 'SSS': 0.0, 'NHP': 0.0,
+            'NaOH': 0.0, 'HCl': 0.0, 'Glucose': 0.50, 'Sucrose': 0.50, 'Hexane': 0.0, #refer [44], small suagr molecules goes with protein sreams
+            'OOO': 0.0, 'LLL': 0.0, 'LnLnLn': 0.0, 'SSS': 0.0, 'NHP': 0.0,'PPP':0.0,#adjust the water soluble glucose sucrose split so that protein % match with soy protein isolate 94 %
         },
         moisture_content=None,   # wet spent solids; adjust if needed
         solids=('Cellulose', 'Hemicellulose', 'Lignin', 'Ash', 'Protein'),
@@ -439,38 +830,39 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
    
    
    
-    # Same downstream as before
-    U206 = units_oil.ProteinUltrafiltration(
+    # Same downstream as before to remove the NapOH/nacl #refre [44] , Large protein molecules (like 11S cruciferin/glycinin and 2S napin) are retained by the membrane in the retentate
+    U206 = units_oil.ProteinUltrafiltration( #liquid feed into ultrafiltration and all insoluble solids already separated through centrigugation refer 44
         'U206',
         ins=U203-1,
-        outs=('UF_permeate', 'UF_retentate'),
+        outs=('UF_permeate', 'UF_retentate'), #[44] permeate havethe liquid extract containing dissolved proteins and sugars undergoes ultrafiltration/diafiltration 
     )
-    
-    U208 = bst.SolidsCentrifuge(
-    'U208',
-    ins=U206-0,
-    outs=('permeate_solids', 'clarified_water'),
-    split={
-        # to solids [0] → boiler
-        'Enzyme': 1.0,
-        'Protein': 1.0,
-        'Cellulose': 1.0, 'Hemicellulose': 1.0, 'Lignin': 1.0, 'Ash': 1.0,
-        # stay in water [1] → recycle
-        'NaOH': 0.0, 'Glucose': 0.0, 'Sucrose': 0.0, 'Hexane': 0.0, 'Water': 0.0,
-    },
-    moisture_content=None,
-    solids=('Enzyme', 'Protein', 'Cellulose', 'Hemicellulose', 'Lignin', 'Ash'),
-    centrifuge_type='scroll_solid_bowl',
-    strict_moisture_content=False,
-)
-    S206 = bst.Splitter(
-    'S206',
-    ins=U208-1,
-    outs=('protein_water_recycle', 'protein_water_purge'),
-    split=0.90,   # 90% recycle / 10% purge (NaOH + sugar bleed)
-)
+    #moistute content in protein isoalte 4-5 % https://adpi.org/ingredient-resources/whey-protein-isolate/
+    #so this sys contain protein in dry basis 98.6 %
+#     U208 = bst.SolidsCentrifuge(
+#     'U208',
+#     ins=U206-0,
+#     outs=('permeate_solids', 'clarified_water'),
+#     split={
+#         # to solids [0] → boiler
+#         'Enzyme': 1.0,
+#         'Protein': 1.0,
+#         'Cellulose': 1.0, 'Hemicellulose': 1.0, 'Lignin': 1.0, 'Ash': 1.0,
+#         # stay in water [1] → recycle
+#         'NaOH': 0.0, 'Glucose': 0.0, 'Sucrose': 0.0, 'Hexane': 0.0, 'Water': 0.0,
+#     },
+#     moisture_content=None,
+#     solids=('Enzyme', 'Protein', 'Cellulose', 'Hemicellulose', 'Lignin', 'Ash'),
+#     centrifuge_type='scroll_solid_bowl',
+#     strict_moisture_content=False,
+# )
+#     S206 = bst.Splitter(
+#     'S206',
+#     ins=U208-1,
+#     outs=('protein_water_waste', 'protein_water_purge'),
+#     split=0.90,   # 90% recycle / 10% purge (NaOH + sugar bleed)
+# )
     # H108=bst.HXutility('H108', ins=S206-0, outs='cooled_swater', T=50 + 273.15)
-    S206-0-1-M105
+    # S206-0-1-M105
     # U207 = units_oil.Lyophilizer(
     #     'U207',
     #     ins=U206-1,
@@ -496,16 +888,23 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
 #     U207.line = 'Protein dewatering centrifuge'
     U207 = units_oil.Drying(
     'U207',
-    ins=(U206-1, 'dryer_air', 'dryer_natural_gas'),
-    outs=(protein_isolate, 'dryer_outlet_air', 'dryer_emissions'),
+    ins=(U206-1, 'protein_dryer_air', 'protein_dryer_natural_gas'),
+    outs=(protein_isolate, 'protein_dryer_outlet_air', 'protein_dryer_emissions'),   # IDs distinct from U106 dryer streams
     moisture_content=0.05,
-    split=0.0,
+    split={'Hexane': 1.0},   # residual hexane from the meal (Tb 69 °C) flashes off at 80 °C drying; other solutes stay in the isolate
     T=80 + 273.15,
     utility_agent='Steam',
 )
  # =============================================================================
  # mix extracted and stripped oil
   # =============================================================================s
+#     H108 = bst.HXutility(
+#     'H108',
+#     ins=E102_P1-0,              # pressed oil (hot from conditioning/press)
+#     outs='miscelle_oil_heated',
+#     T=80 + 273.15,           # or match E101_P0 ~25–30°C
+# )
+
     M109= bst.Mixer('M109',ins=(U107-0,E102_P1-0),outs='mixed_crude_oil')
     
     #Degumming parameters 
@@ -516,17 +915,19 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # DEGUM_TAU_HR = 20. / 60. #refer [4]
     # NHP_WT_ON_OIL = 0.01             # impurity in crude oil oleochemicals
     citric_acid_feed = bst.Stream('citric_acid_feed', units='kg/hr',price=price['citric_acid'])
+    # citric_water = bst.Stream('citric_dilution_water', units='kg/hr', price=price['Makeup water'])
+    
     degum_water_feed = bst.Stream('degum_water_feed', units='kg/hr', price=price['Makeup water'])
     T100=bst.StorageTank('T100',ins=citric_acid_feed)
     T100.line = 'Citric acid solution storage'
-    H201=bst.HXutility('H201', M109-0, T=273.15 + 80)  # K 80 °C refer [4]
+    # H201=bst.HXutility('H201', M109-0, T=273.15 + 80)  # K 80 °C refer [4]
     M201 = bst.Mixer('M201', ins=(T100-0, degum_water_feed), outs='degumming_liquor')
 
     @M201.add_specification(run=False)
     def dose_degumming_chemicals():
-        oil = H201.outs[0]
+        oil = M109.outs[0]
         nhp_mol = oil.imol['NHP']
-        oil_mass = sum(oil.imass[i] for i in ('OOO', 'LLL', 'LnLnLn', 'SSS'))
+        oil_mass = sum(oil.imass[i] for i in ('OOO', 'LLL', 'LnLnLn', 'SSS','PPP'))
         mw_citric = oil.chemicals['Citric_acid'].MW
 
         # Eq. (1): 1 citric per 6 NHP — stoichiometric dose 
@@ -534,21 +935,23 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         citric_mass = citric_mol * mw_citric
 
         # 30 wt% citric solution
-        M201.ins[0].imass['Citric_acid'] = citric_mass # we calc citric acid mass per stiochiometry
+        # M201.ins[0].imass['Citric_acid'] = citric_mass # we calc citric acid mass per stiochiometry
        
-        M201.ins[0].imass['Water'] = citric_mass * (1 - 0.30) / 0.30
-        
-
+        # M201.ins[0].imass['Water'] = citric_mass * (1 - 0.30) / 0.30
+        citric_acid_feed.imass['Citric_acid'] = citric_mass
+        citric_acid_feed.imass['Water'] = citric_mass * 0.7 / 0.3
+          
+        T100._run()
         # Hydration wash water (2 wt% on oil)
         M201.ins[1].imass['Water'] = 0.02 * oil_mass #TODO update the water composition
         M201._run()
 
     #  Mix feeds 
-    M202 = bst.Mixer('M202', ins=(H201-0, M201-0), outs='degumming_feed')
-
+    M202 = bst.Mixer('M202', ins=(M109-0, M201-0), outs='degumming_feed')
+    # H201=bst.HXutility('H201', M202-0, T=273.15 + 80)  # K 80 °C refer [4]
     #  Reactor 
     degumming_rxn = bst.Reaction(
-    'Citric_acid + 6 NHP + 0.2 Water -> 6.2 PL',  # refre [4] but water moles #TODO update 0.2 moles because non hydrous PL to PL 6>6.2
+    'Citric_acid + 6 NHP  -> 6.2 PL',  # refre [4] but water moles #TODO update 0.2 moles because non hydrous PL to PL 6>6.2
     reactant='NHP',
     X=1.0,
     check_atomic_balance=False,
@@ -571,9 +974,9 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         outs=('crude_oil_purified', 'degumming_gums'),
         split={
         # outs[0] crude_oil (light / purified oil)
-        'OOO': 0.99, 'LLL': 0.99, 'LnLnLn': 0.99, 'SSS': 0.99,
+        'OOO': 0.99, 'LLL': 0.99, 'LnLnLn': 0.99, 'SSS': 0.99,'PPP':0.99,
         'Hexane': 0.99,
-        # → outs[1] degumming_gums (heavy)
+        # outs[1] degumming_gums (heavy)
         'NHP': 0.001,   # reaction product PL;
         'PL': 0.00,
        
@@ -590,8 +993,42 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # =============================================================================
     cat_fresh = bst.Stream('cat_fresh', units='kg/hr',price=price['Pt/Al2O3'],phase='s')
     cat_recycle = bst.Stream('cat_recycle', phase='s', units='kg/hr',)
-    catalyst_lifetime_hr = 8400  # refer [34] catalyst life is 8400h
+    # catalyst_lifetime_hr = 8400  # refer [34] catalyst life is 8400h
+    # catalyst_life_yr = 4.0
+    # # op_hours_yr = 100 * 24
+    # catalyst_lifetime_hr = catalyst_life_yr * 24*100 # #assume HEFA refienry operates 300 days internet syas the catlayst replaces after 3-5 years  yeats 
     
+    # M300 = bst.Mixer('M300', ins=(cat_fresh, ''), outs='catalyst_HDO & HI')
+    # @M300.add_specification(run=False)
+    
+    # def adjust_catalyst_makeup():
+    #     cat_fresh,cat_recycle=M300.ins
+    #     M300.ins[1].imass['Pt/Al2O3']=S302.outs[0].imass['Pt/Al2O3']
+    #     feed_R301 = HX301-1
+    #     feed_R302 = HX304-1
+
+    #     m_R301 = R301._required_catalyst(feed_R301)
+    #     m_R302 = R302._required_catalyst(feed_R302)
+    #     m_total = m_R301 + m_R302
+    #     M_inventory = m_R301 * R301.tau + m_R302 * R302.tau
+
+       
+    #     makeup = M_inventory / catalyst_lifetime_hr
+    #     M300.m_total = m_total
+    #     M300.makeup = makeup
+
+    #     # recycled = S301.outs[0].imass['Pt/Al2O3']
+        
+    #     M300.ins[0].imass['Pt/Al2O3'] = makeup   # buy only amortized replacement
+    #     M300.ins[1].imass['Pt/Al2O3'] = max(0.0, m_total - makeup)
+    #     cat_fresh.phase = 's'
+    #     cat_recycle.phase = 's'
+    #     # cat_recycle.phase = 's'
+
+    #     M300._run()
+    
+    
+    catalyst_lifetime_hr = 8400  # refer [34] catalyst life is 8400h and also refer 49 where it said with supercritical hexane 1-2 years but without super critical 6 months to 1 years
     M300=bst.Mixer('M300', ins=(cat_fresh,cat_recycle), outs='catalyst_HDO & HI', )
     @M300.add_specification(run=False)
     def adjust_catalyst_makeup():
@@ -605,14 +1042,17 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
 
         M_inventory = m_total * holdup_hr 
         makeup = M_inventory / catalyst_lifetime_hr
+        if M300.ins[1].isempty():
+           M300.ins[1].imass['Pt/Al2O3'] = max(0., m_total - makeup)
+        recycled = M300.ins[1].imass['Pt/Al2O3']
 
-        recycled = S301.outs[0].imass['Pt/Al2O3']
-        cat_fresh.imass['Pt/Al2O3'] = max(makeup,m_total-recycled)   
+        cat_fresh.imass['Pt/Al2O3'] = max(makeup, m_total - recycled)
         cat_fresh.phase = 's'
-        cat_recycle.phase = 's'
-
+        M300.m_total = m_total
+        M300.makeup = makeup
         M300._run()
-
+# ttoal life time fo catalyst is say 3-5 years so in biosteam TEA is a asteady state analysis we cant estimate the replacemnet cost of cat after 4 years so rather we use the biosteam capcability to find average make up catalyst per hours based on the tot life time
+#suppose 5 kg is required to replace we estimate every year 5/life time have to replace and also literature reported since catalyst recovery plant is not on site process"When the platinum-on-alumina catalyst reaches its true end-of-life and can no longer be reactivated, it is unloaded from the reactor and shipped off-site to specialized precious metal reclaimers and catalyst manufacturers. T'
     
     hydrogen_fresh = bst.Stream(
         'hydrogen_fresh',
@@ -701,6 +1141,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # =============================================================================
     # GasSeparator
     # =============================================================================
+    #refer -Process simulation and techno-economic analysi of bio-jet fuel and green diesel production Minimum selling prices fig 1
     F301 = bst.SplitFlash(
     'F301',
     ins=HX301-0,
@@ -717,7 +1158,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         'Octadecane': 0.0,
         'Heptadecane': 0.0,
         'Stericacid': 0.0,
-        'OOO': 0.0, 'LLL': 0.0, 'LnLnLn': 0.0, 'SSS': 0.0,
+        'OOO': 0.0, 'LLL': 0.0, 'LnLnLn': 0.0, 'SSS': 0.0,'PPP': 0.0,
         'Pt/Al2O3': 0.0,
         'NHP': 0.01, 'PL': 0.0,
         'Citric_acid': 0.0,
@@ -728,6 +1169,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     Q=0,
 )
     F301.line = 'HDO 3-phase separator'
+    
      
     # =============================================================================
     # Dewatering refer [34]
@@ -761,7 +1203,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
 
 #refer gas fermnetaion isentropic compressor is used as gases increase their temp while compreses so cant assume the isothermal isentroipic is adiabatic and then we use HX to cool this matches the reality 
     K1=bst.IsentropicCompressor('K1', ins=F302-0, P=2.5e6, vle=True) #why K1 To condense LPG you need refrigeration (you use T=273-40) and often high pressure (you use K1 to 25 bar before flash).
-    T1 = bst.HXutility('K100', ins=K1-0, outs = ['s2'],T=273-40,)
+    T1 = bst.HXutility('T1', ins=K1-0, outs = ['S303_feed_chilled'],T=273-40,)
     S303 = bst.Flash(
     'S303',
     ins=T1-0,
@@ -868,7 +1310,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     P=3e6, #refer [4]
     tau=1.5,#TODO update 
     catalyst_wt_frac=0.02,
-    excess_H2=0.3,
+    excess_H2=0.03,
 )
     R302.line = 'hydrocracking reactor'
     # @R302.add_specification(run=False)
@@ -895,7 +1337,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
             'CO2': 1,#0.999,
             'CO': 1,#0.999,
             'Water': 0.95,
-            'Propane': 0.95,
+            'Propane': 0.99, #refer HRJ camelina all propane in the vapour state is splitted  
             'Heptane': 0.15,     # small flash strip only (Tb ~ 98 °C)#Species	Normal Tb (°C)but according to lit Remove non-condensables (H₂, CO₂, CO), water, propane (and similar lights)
             # Octane # ~126 # Mostly liquid, some vapor
 # Propane Tb-42# Essentially all vapor
@@ -946,11 +1388,11 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # )
     # F305.line = 'Propane recovery (LPG product)'
     K2=bst.IsentropicCompressor('K2', ins=F304-0, P=2.5e6, vle=True)
-    T2 = bst.HXutility('K100', ins=K2-0, outs = ['s2'],T=273-40,)
+    T2 = bst.HXutility('T2', ins=K2-0, outs = ['F305_feed_chilled'],T=273-40,)
     F305 = bst.Flash(
     'F305',
     ins=T2-0,
-    outs=('fuel_gas_overhead', 'lpg_condensate'),
+    outs=('hck_fuel_gas_overhead', 'hck_lpg_condensate'),   # IDs distinct from S303 outlets
     P=2.5e6,          # match compressor outlet
   
  T=273.15 - 40,#make it isothermal if its adiabatic the propane separatin was not adequate in adiabatic condition temp of the oulet increases makes the propane in vapour state.
@@ -971,7 +1413,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         'CO': 0.999,
         'Water': 0.90,
         'Hydrogen': 0.03,     # ~3% H2 purge (avoids CO buildup in loop)
-        'Propane': 0.995,      # remaining propane split 
+        'Propane': 0.999,      # remaining propane split make propane split to 0.999
         'Heptane': 0.99, },
         # outs[1] h2_recycle_raw: mostly H2
         # P=101325,
@@ -984,40 +1426,45 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     product_storage_T=273+30
     _PRODUCT_TAU_HR = 7 * 24 
     M303=bst.Mixer('M303', ins=(K3_l-0,K1_l-0), outs='propane_mix')
-    HX302 = bst.HXutility('HX302', ins=M303-0,outs='propane_cooled', T=273.15 -40, rigorous=False) # biosteam uses the ethylen as cooling agent so CWP cost  is 0
-    T600 = bst.StorageTank(
-        'T600', ins=HX302-0, outs=propane,
-        tau=_PRODUCT_TAU_HR, V_wf=0.9,
-    )
+    
     S301 = bst.SolidsCentrifuge(
     'S301',
     ins=F304-1,
-    outs=('spent_catalyst', 'decat_liquid'),
+    outs=('cat_solids', 'decat_liquid'), # most of HEFA process sets the reaction in the stacked catalyst bed which is permenant cata;syt bed for 3-5 years and regenrated , by shut down the plant and replacent the catalsyt after 5 years
+    
     split={'Pt/Al2O3': 1},moisture_content=None,#assume all calatayst is separated if any traces is present in the downstream biosteam model crashes because the model fails to find gas enthalpy of catalsyt
 ) 
+    S302 = bst.Splitter('S302', ins=S301-0, outs=(1-M300, 'spent_catalyst'), split=1.)
+    @S302.add_specification(run=False)
+    def purge_spent_catalyst():
+        cat = S302.ins[0].imass['Pt/Al2O3']
+        makeup = float(M300.ins[0].imass['Pt/Al2O3'])
+        purge = min(cat, makeup) if cat > 0 else 0.
+        S302.split[:] = (1.0 - purge / cat) if cat > 0 else 1.0
+        S302._run()
     # HX306=bst.HXutility('HX306', ins=S301-0, outs='cooled_catalsyt', T=273+25)
     # HX306.outs[0].phase = 's'
-    S301-0-1-M300
-    D301 = bst.ShortcutColumn(
-    'D301',
-    ins=S301-1,  # or S401-0 after catalyst removal
-    outs=('light_ends', 'd401_bottoms'),
-    LHK=('Propane', 'Water'), #refer from fig 1 [4] most of propane is distillaed out in first colum
-    Lr=0.99,   # most heptane to bottoms (into naphtha/SAF pool), not light_ends even with Lr and Hr =0.99 no change in results
+#     D301 = bst.ShortcutColumn(
+#     'D301',
+#     ins=S301-1,  # or S401-0 after catalyst removal
+#     outs=('light_ends', 'd401_bottoms'),
+#     LHK=('Propane', 'Water'), #refer from fig 1 [4] most of propane is distillaed out in first colum
+#     Lr=0.99,   # most heptane to bottoms (into naphtha/SAF pool), not light_ends even with Lr and Hr =0.99 no change in results
     
-    Hr=0.95,   # most octane to bottoms too — split C8 later in D302
-    P=101325,
-    k=1.5,
-)
-    D301.check_LHK = False #to ignore the validation check by biosteam whether there any interediate Tb between light nad heavy
+#     Hr=0.95,   # most octane to bottoms too — split C8 later in D302
+#     P=101325,
+#     k=1.5,
+# )
+    # D301.check_LHK = False #to ignore the validation check by biosteam whether there any interediate Tb between light nad heavy
     D302 = bst.ShortcutColumn(
     'D302',
-    ins=D301-1,                    # d401_bottoms
+    ins=S301-1,                    # d401_bottoms
     outs=('D302_distillate', 'd302_bottoms'),
-    LHK=('Heptane', 'Octane'), #refer table 2  [4] naptha C5-C7 LK = last carbon number in that product C7 (Heptane).HK = first carbon number of the next product  C8 (Octane) for SAF.
-    Lr=0.99,    # 51.62% IsoNonane distillate --> this is from refer[converion pathway], TODO 
-    Hr=0.9456,    # 94.56% Decane bottoms (5.44% in distillate) 
-    P=101325,
+    LHK=('IsoNonane','Decane'),
+    # LHK=('Heptane', 'Octane'), #refer table 2  [4] naptha C5-C7 LK = last carbon number in that product C7 (Heptane).HK = first carbon number of the next product  C8 (Octane) for SAF.
+    Lr=0.54,    # 51.62% IsoNonane distillate --> this is from refer[converion pathway], TODO why we assume Lr=0.99 in from source isonnane distillate 51.62 and since heptane is more volatile than isonoane so Lr=0.99
+    Hr=0.9456,    # 94.56% Decane bottoms (5.44% in distillate) 100-5.44=94.56
+    P=101325, # for this system cut defeinition heptane whould leave to distillate we assumed the light naptha (C5-C7) is recovered from the heavy key 
     k=1.5,
 )
     D302.check_LHK = False
@@ -1037,7 +1484,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     ins=D302-1,                    # d402_bottoms
     outs=('D303_distilalte', 'D303_bottoms'),
     LHK=('IsoPentadecane','Heptadecane'),  # C16 / C17 cut when i check the entire components in the light and heavy keys in LHK L have to be higher component that needs to be in the overhead
-    Lr=0.99,                         # C16 and lighter  distillate (SAF) C8-C16
+    Lr=0.995,                         # C16 and lighter  distillate (SAF) C8-C16
     Hr=0.92,                         # C17 bottoms (diesel)C17-C22 
     P=101325,                          # mild vacuum (optional)
     k=1.5,
@@ -1057,6 +1504,15 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         'HX307', ins=D303-1, outs='green_diesel_cooled',
         T=product_storage_T, V=0, rigorous=False,
     )
+    # HX301p = bst.HXutility('HX301p', ins=D301-0, T=273.15 -40, V=0, rigorous=False)
+    HX302 = bst.HXutility('HX302', ins=M303-0,outs='propane_cooled', T=273.15 -40, rigorous=False) # biosteam uses the ethylen as cooling agent so CWP cost  is 0
+    # M304=bst.Mixer('M304', ins=(HX302-0,D301-0), outs='propane_mix_from D301 and M303')
+    # 
+    T600 = bst.StorageTank(
+        'T600', ins=HX302-0, outs=propane,
+        tau=_PRODUCT_TAU_HR, V_wf=0.9,
+    )
+    T600.line='propane product storage'
     T601 = bst.StorageTank(
         'T601', ins=HX305-0, outs=naphtha_product,
         tau=_PRODUCT_TAU_HR, V_wf=0.9,
@@ -1077,13 +1533,15 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     # Wastewater treatment & facilities 
     # =============================================================================
 
-    M501 = bst.Mixer('M501', ins=('',S206-1,
+    M501 = bst.Mixer('M501', ins=('',#S206-1,
         # U206-0,          # UF permeate (saline protein wastewater)
-        U207-1,          # lyophilizer vapor (mostly water)
+        #U207-1,          # lyophilizer vapor (mostly water) remived as vents 
         C201-1,          #degumming _gums from centrifuge
      
-        F104-0,
-         F302-1, # waster water from the splitter which splits water from the vaoprs
+        #A104-0,          # vent gas after mineral oil absorber, removed as vent the hexane removed should comes under the range of 0.05-0.15kg hexane per ton of soybean refer 
+        S105-1,          # decanter water from water-hexane separation
+         F302-1,
+         U206-0# waster water from the splitter which splits water from the vaoprs
        
     ), outs='process_wastewater')
 
@@ -1110,7 +1568,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         U103-1,          # cleaning reject (Debris)
         U102-1,          # screen overs
         U203-0,          # final protein-extraction spent solids (fiber/meal)
-        U208-0,
+        # U208-0,
         sludge,          # WWT sludge → boiler fuel (oilcane pattern)
        # hexane from S305
         
@@ -1153,16 +1611,26 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         area=900,
     )
     
-    HXN = bst.HeatExchangerNetwork('HXN1001',
-                                            ignored=[HX301,HX304],  # ignored=[HX301,],#HX304],
-                                              cache_network=True,
-                  )
+    # HXN = bst.HeatExchangerNetwork('HXN1001',
+    #                                         ignored=[HX301,HX304,H103,H104,H106,H107,HX110],#HX304], H109/H110: mineral oil loop re-run inside the D104 steam spec; H103 (solid meal), H104 (NaOH/sugar water) and H106/H107 (enzyme slurry with solids, NaOH, trace TAGs) fail VLE in pinch analysis
+    #                                           cache_network=False,
+    #               )
+    # def HXN_no_run_cost():
+    #     HXN.heat_utilities = []
+    #     HXN._installed_cost = 0.
+    # # Avoid pinch divide-by-zero on bad UA samples (other BPs do this for robust UA)
+    # HXN._cost = HXN_no_run_cost
+    # HXN.energy_balance_percent_error = 0.
+    # HXN.new_HXs = HXN.new_HX_utils = []
     
-   
-
-
+   #why we igore H103, H106,H107 whihc involves the solids HXN only networks streams that are real liquids/vapors. that is HXN uses vle to find the bubble point to determine if there is any phase changes so HXN uses enthalpy and ppressure flash the stream find the temp and check whether the tmep matches the stream outlet temp to check any vapours
+#HXN caclautes cost based on the how much heat it should add or remove that is whether the temp of hot stream is enough to hot other stream so the HXN collects heat and Temp data tp find the cost of new network of heat excahngers if it is solids it cant do the purpose because HXN uses VLE 
+#HXN uses bubble point for correct T , heta data which solids does not have because ho HXN works it check the enthalpy and pressure of that given stream not the listed temp and check which state it is whetehr vapor or liquid 
 
 oil_extraction_sys = create_covercress_oil_sys(ins=[feed], mockup=False)
+# default recycle tolerance (1 kmol/hr, 1%) let the ~8,800 kg/hr hexane loop stop ~50 kg/hr off, which is ~5x the makeup;
+# tighter tolerance applied to all subsystems so one simulate() converges the solvent loop (rmol=1e-5 broke UA samples; 1e-4 is robust)
+oil_extraction_sys.set_tolerance(mol=1e-2, rmol=1e-3,)#Hexane makeup and its cost are overstated
 oil_extraction_sys.simulate()
 
 u = oil_extraction_sys.flowsheet.unit
@@ -1173,8 +1641,8 @@ s=oil_extraction_sys.flowsheet.stream
 # =============================================================================
 from biorefineries.tea.cellulosic_ethanol_tea import create_cellulosic_ethanol_tea
 
-num_sims = 5
-num_solve_tea = 3
+num_sims = 5 #Run the full flowsheet 5 times before TEA. Recycles (Hexane, H₂, catalyst, water) often need several passes to settle;
+num_solve_tea = 3 #Call solve_price 3 times. Break-even price changes revenue --.can change TEA cash flows / related terms; iterating a few times tightens the price.
 
 feedstock = feed
 SAF = s.SAF
@@ -1210,7 +1678,7 @@ saf_tea = create_cellulosic_ethanol_tea(
     OSBL_units=OSBL_units,
 )
 saf_tea.IRR = 0.10
-saf_tea.operating_days =100 # availbility of covercress is in may-june so max 60 days
+saf_tea.operating_days =300 # CoverCress-only season assumed 100 d (harvest May-June); agile year (system_agile) adds 200 d soybean
 saf_tea.income_tax = 0.21
 saf_tea.duration = (2016, 2046)
 saf_tea.labor_cost = 3212962 * get_flow_dry_tpd() / 2205
@@ -1218,16 +1686,24 @@ if BT is not None:
     saf_tea.boiler_turbogenerator = BT
 
 
-def solve_scenario(stream_to_solve, label=''):
+# def solve_scenario(stream_to_solve, label=''):
    
+#     for _ in range(num_sims):
+#         oil_extraction_sys.simulate()
+        
+#     # BioSTEAM pattern (cane, abm): solve_price returns the break-even price without changing stream.price,
+#     # so the other streams (SAF, co-products, feedstock) stay at market price
+#     break_even = saf_tea.solve_price(stream_to_solve)
+#     # print(f'\n{label} ')
+#     # print(f'  Stream     : {stream_to_solve.ID}')
+#     # print(f'  Break-even : ${break_even:.4f}/kg')
+#     # print(f'  NPV        : ${saf_tea.NPV:,.0f}')
+#     return break_even
+def solve_scenario(stream_to_solve, label=''):
     for _ in range(num_sims):
         oil_extraction_sys.simulate()
     for _ in range(num_solve_tea):
         stream_to_solve.price = saf_tea.solve_price(stream_to_solve)
-    print(f'\n{label} ')
-    print(f'  Stream     : {stream_to_solve.ID}')
-    print(f'  Break-even : ${stream_to_solve.price:.4f}/kg')
-    print(f'  NPV        : ${saf_tea.NPV:,.0f}')
     return stream_to_solve.price
 
 
@@ -1243,39 +1719,34 @@ def get_SAF_MPSP():
     print(f'  Break-even : ${mpsp_L:.4f}/L  (${mpsp_kg:.4f}/kg)')
     return mpsp_kg, mpsp_L   # or return mpsp_L only if you prefer
 def get_feedstock_MFPP():
-    saved_saf_price = SAF.price
-   
     for _ in range(num_sims):
         oil_extraction_sys.simulate()
-    for _ in range(num_solve_tea):
-        feedstock.price = saf_tea.solve_price(feedstock)
-    mfpp = feedstock.price
-    feedstock.price = price['Feedstock']
-    SAF.price = saved_saf_price
-    print('\nScenario B: feedstock MFPP (separate from VOC above)')
-    print(f'  Stream              : {feedstock.ID}')
-    print(f'  Max feedstock price : ${mfpp:.4f}/kg')
-    print(f'  Reference feedstock : ${price["Feedstock"]:.4f}/kg')
-    print(f'  NPV @ MFPP solve    : ${saf_tea.NPV:,.0f}')
+    mfpp = saf_tea.solve_price(feedstock)   # SAF and co-products at market price
+
+    # print('\nScenario B: feedstock MFPP (separate from VOC above)')
+    # print(f'  Stream              : {feedstock.ID}')
+    # print(f'  Max feedstock price : ${mfpp:.4f}/kg')
+    # print(f'  Reference feedstock : ${price["Feedstock"]:.4f}/kg')
+    # print(f'  NPV @ MFPP solve    : ${saf_tea.NPV:,.0f}')
     return mfpp
 
 
 
-def print_tea_summary(MSP_SAF):
+def simulate_print(MSP_SAF):
     MSP_SAF_L = saf_price_per_L(MSP_SAF)
     market_SAF_L = saf_price_per_L(price['SAF'])
-    print('\n TEA SUMMARY ')
-    print(f'FCI                 : ${saf_tea.FCI/1e6:.2f} MM$')
-    print(f'Material cost       : ${saf_tea.material_cost/1e6:.2f} MM$/yr')
-    print(f'Utility cost        : ${saf_tea.utility_cost/1e6:.2f} MM$/yr')
-    print(f'AOC                 : ${saf_tea.AOC/1e6:.2f} MM$/yr')
-    print(f'\nSAF MPSP            : ${MSP_SAF_L:.4f}/L')
-    print(f'Market SAF          : ${market_SAF_L:.4f}/L')
-    # print(f'  Profitable?       {MSP_SAF <= price["SAF"]}')
-    # print(f'\nMax feedstock price : ${MFPP:.4f}/kg')
-    print(f'Reference feedstock : ${price["Feedstock"]:.4f}/kg')
+    # print('\n TEA SUMMARY ')
+    # print(f'FCI                 : ${saf_tea.FCI/1e6:.2f} MM$')
+    # print(f'Material cost       : ${saf_tea.material_cost/1e6:.2f} MM$/yr')
+    # print(f'Utility cost        : ${saf_tea.utility_cost/1e6:.2f} MM$/yr')
+    # print(f'AOC                 : ${saf_tea.AOC/1e6:.2f} MM$/yr')
+    # print(f'\nSAF MPSP            : ${MSP_SAF_L:.4f}/L')
+    # print(f'Market SAF          : ${market_SAF_L:.4f}/L')
+    # # print(f'  Profitable?       {MSP_SAF <= price["SAF"]}')
+    # # print(f'\nMax feedstock price : ${MFPP:.4f}/kg')
+    # print(f'Reference feedstock : ${price["Feedstock"]:.4f}/kg')
     # print(f'  Affordable?       {MFPP >= price["Feedstock"]}')
- # def print_tea_summary(MSP_SAF, MFPP):
+ # def simulate_print(MSP_SAF, MFPP):
  #     MSP_SAF_L = saf_price_per_L(MSP_SAF)
  #     market_SAF_L = saf_price_per_L(price['SAF'])
  #     print('\n TEA SUMMARY ')
@@ -1299,9 +1770,9 @@ def run_tea():
 
     MSP_SAF_kg, MSP_SAF_L = get_SAF_MPSP()
     MFPP = get_feedstock_MFPP()
-    # print_tea_summary(MSP_SAF_kg, MFPP)
+    # simulate_print(MSP_SAF_kg, MFPP)
     # return MSP_SAF_L, MFPP   # primary result in $/L
-    print_tea_summary(MSP_SAF_kg)
+    simulate_print(MSP_SAF_kg)
     op_hr = saf_tea.operating_hours
     print(f'\nTotal material: ${saf_tea.material_cost/1e6:.3f} MM$/yr  '
           f'(${saf_tea.material_cost/op_hr:.1f} USD/hr)')
@@ -1311,18 +1782,21 @@ def run_tea():
             print(f'  {s.ID:22s}  {s.F_mass:10.1f} kg/hr  '
                   f'${s.price:8.4f}/kg  ${s.cost:8.2f}/hr  '
                   f'${s.cost*op_hr/1e6:6.3f} MM$/yr')
-    MFPP = get_feedstock_MFPP()
+    # MFPP = get_feedstock_MFPP()
     return MSP_SAF_L, MFPP
     
 
 
-MSP_SAF, MFPP = run_tea()
-# MSP_SAF = run_tea()
-from biorefineries.covercress import tea as cc_tea
-cc_tea.setup(oil_extraction_sys, saf_tea, BT)
-cc_tea.TEA_breakdown(print_output=True, fractions=False)
-cc_tea.export_excel(fraction=False)
-cc_tea.plot_breakdown(fraction=True, show=False)
+# Only when this file is run directly (not when imported by system_agile / model_agile / UA):
+# TEA solve and the breakdown Excel/PNG export
+if __name__ == '__main__':
+    MSP_SAF, MFPP = run_tea()
+    # MSP_SAF = run_tea()
+    from biorefineries.covercress import tea as cc_tea
+    cc_tea.setup(oil_extraction_sys, saf_tea, BT)
+    cc_tea.TEA_breakdown(print_output=True, fractions=False)
+    cc_tea.export_excel(fraction=False)
+    cc_tea.plot_breakdown(fraction=True, show=False)
 # %% LCA — SAF GWP (succinic pattern)
 from biorefineries.covercress.lca import CovercressLCA
 
@@ -1363,28 +1837,29 @@ def print_carbon_and_gwp(lca=None):
     C_products = sum(s.get_atomic_flow('C') for s in lca.products)
     C_emissions = sum(s.get_atomic_flow('C') for s in lca.emissions)
 
-    print('\n--- Carbon balance ---')
-    print(f'C in (feeds)      : {C_in:.1f} mol-C/h')
-    print(f'C in products     : {C_products:.1f} mol-C/h')
-    print(f'C in emissions    : {C_emissions:.1f} mol-C/h')
-    print(f'Closure (out/in)  : {(C_products + C_emissions) / C_in:.4f}')
-    print(f'SAF flow          : {fq:.2f} kg/h')
+    # print('\n--- Carbon balance ---')
+    # print(f'C in (feeds)      : {C_in:.1f} mol-C/h')
+    # print(f'C in products     : {C_products:.1f} mol-C/h')
+    # print(f'C in emissions    : {C_emissions:.1f} mol-C/h')
+    # print(f'Closure (out/in)  : {(C_products + C_emissions) / C_in:.4f}')
+    # print(f'SAF flow          : {fq:.2f} kg/h')
 
-    print('\n--- Emission streams (CO2-eq from C) ---')
-    for stream in lca.emissions:
-        if stream.get_atomic_flow('C') > 1e-6:
-            print(f'  {stream.ID:30s}  {co2eq_rate(stream):10.1f} kg CO2-eq/h')
+    # print('\n--- Emission streams (CO2-eq from C) ---')
+    # for stream in lca.emissions:
+    #     if stream.get_atomic_flow('C') > 1e-6:
+    #         print(f'  {stream.ID:30s}  {co2eq_rate(stream):10.1f} kg CO2-eq/h')
 
-    print('\n--- GWP per kg SAF ---')
-    print(f'  Total GWP              : {lca.GWP:.3f} kg CO2-eq/kg')
-    print(f'  Feedstock              : {lca.feedstock_GWP:.3f}')
-    print(f'  Materials              : {lca.material_GWP:.3f}')
-    print(f'  Net electricity        : {lca.net_electricity_GWP:.3f}')
-    print(f'  Direct emissions (gross): {lca.direct_emissions_GWP:.3f}')
-    print(f'  Non-biogenic (+ EOL)   : {lca.direct_non_biogenic_emissions_GWP:.3f}')
-    print(f'  System C balance (LCA) : {lca.system_carbon_balance:.4f}')
+    # print('\n--- GWP per kg SAF ---')
+    # print(f'  Total GWP              : {lca.GWP:.3f} kg CO2-eq/kg')
+    # print(f'  Feedstock              : {lca.feedstock_GWP:.3f}')
+    # print(f'  Materials              : {lca.material_GWP:.3f}')
+    # print(f'  Net electricity        : {lca.net_electricity_GWP:.3f}')
+    # print(f'  Direct emissions (gross): {lca.direct_emissions_GWP:.3f}')
+    # print(f'  Non-biogenic (+ EOL)   : {lca.direct_non_biogenic_emissions_GWP:.3f}')
+    # print(f'  System C balance (LCA) : {lca.system_carbon_balance:.4f}')
 
 
-oil_extraction_sys.simulate()
-print_carbon_and_gwp()
-print(f'\nSAF GWP = {covercress_LCA.GWP:.3f} kg CO2-eq/kg SAF')
+if __name__ == '__main__':
+    oil_extraction_sys.simulate()
+    print_carbon_and_gwp()
+    print(f'\nSAF GWP = {covercress_LCA.get_total_impact(covercress_LCA.GWP_key):.3f} kg CO2-eq/kg SAF')

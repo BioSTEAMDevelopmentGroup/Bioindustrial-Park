@@ -1252,13 +1252,14 @@ def get_feedstock_MFPP():
     for _ in range(num_solve_tea):
         feedstock.price = saf_tea.solve_price(feedstock)
     mfpp = feedstock.price
-    feedstock.price = price['Feedstock']
-    SAF.price = saved_saf_price
+   
     print('\nScenario B: feedstock MFPP (separate from VOC above)')
     print(f'  Stream              : {feedstock.ID}')
     print(f'  Max feedstock price : ${mfpp:.4f}/kg')
     print(f'  Reference feedstock : ${price["Feedstock"]:.4f}/kg')
     print(f'  NPV @ MFPP solve    : ${saf_tea.NPV:,.0f}')
+    feedstock.price = price['Feedstock']
+    SAF.price = saved_saf_price
     return mfpp
 
 

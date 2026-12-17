@@ -200,9 +200,9 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
         outs=['miscella', 'spent_cake'],
         # phases=('s', 'l'),
         partition_data={
-            'IDs': ('OOO', 'LLL', 'LnLnLn', 'SSS','Hexane','Water','NHP'),
-            'K': np.array([6.41E+05,6.41E+05,6.41E+05,6.41E+05,1.8,0.25,0]),  #as per calc hexane partila coefficent is 1.8 for maintian 52 % hexane in misceele  # ideal leaching: oil conc. equal in miscella & retained liquid
-            # 'extract_chemicals': ['Hexane'],       # solvent reports to miscella
+            'IDs': ('OOO', 'LLL', 'LnLnLn', 'SSS','Water','NHP'),
+            'K': np.array([6.41E+05,6.41E+05,6.41E+05,6.41E+05,0.25,0]),  #as per calc hexane partila coefficent is 1.8 for maintian 52 % hexane in misceele  # ideal leaching: oil conc. equal in miscella & retained liquid
+             'extract_chemicals': ['Hexane'],       # solvent reports to miscella
             'raffinate_chemicals': ['Cellulose','Hemicellulose','Lignin',
                                     'Ash','Protein','Glucose','Sucrose'],
         },
@@ -251,7 +251,7 @@ def create_covercress_oil_sys(ins,outs,moisture_content=0.03):# maxmium oil reco
     T_meal = bst.StorageTank('T_meal', ins=H103-0, outs=meal)
     
     E101=bst.MultiEffectEvaporator('E101', ins=S100-1, outs=('E101_l','E101_g'), P=(101325, 73581, 50892, 32777, 20000), V=0.5, V_definition='First-effect',chemical='Hexane',flash=False)
-    E101.target_conc=0.98 #refer[20]
+    E101.target_conc=0.96 #refer[20]
     @E101.add_bounded_numerical_specification(x0=1e-3, x1=1.0 - 1e-3, xtol=1e-4, ytol=1e-4, x=0.5)
     def E101_V(V):
         if E101.ins[0].imol['Hexane'] <= 0:
@@ -1255,13 +1255,14 @@ def get_feedstock_MFPP():
     for _ in range(num_solve_tea):
         feedstock.price = saf_tea.solve_price(feedstock)
     mfpp = feedstock.price
-    feedstock.price = price['Feedstock']
-    SAF.price = saved_saf_price
+   
     print('\nScenario B: feedstock MFPP (separate from VOC above)')
     print(f'  Stream              : {feedstock.ID}')
     print(f'  Max feedstock price : ${mfpp:.4f}/kg')
     print(f'  Reference feedstock : ${price["Feedstock"]:.4f}/kg')
     print(f'  NPV @ MFPP solve    : ${saf_tea.NPV:,.0f}')
+    feedstock.price = price['Feedstock']
+    SAF.price = saved_saf_price
     return mfpp
 
 

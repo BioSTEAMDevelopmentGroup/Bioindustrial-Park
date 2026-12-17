@@ -13,7 +13,7 @@ from biosteam import preferences
 from biorefineries.cellulosic import create_facilities
 from biosteam import SystemFactory
 from biorefineries.covercress import units_oil 
-from biorefineries.covercress.chemicals_data import create_covercress_chemicals
+from biorefineries.covercress.chemicals_cc import create_covercress_chemicals
 from biorefineries.covercress.process_settings import price, CFs, chem_index, _GDP_2007_to_2010,_lps
 from biosteam.units import LLEUnit
 from thermosteam import indexer, equilibrium, settings
@@ -22,6 +22,7 @@ __all__=('create_covercress_oil_sys')
 chemicals = create_covercress_chemicals()
 bst.settings.set_thermo(chemicals)
 T_PREHEAT_K = 35.0 + 273.15 #-refer[4]
+bst.preferences.update(flow = 'kmol/hr',composition = True)
 T_DRYER_FLAKES_K = 85.0 + 273.15  #-refer[4] design target; align with DrumDryer API
 debris_frac = 0.015 #-refer[4]
 hexane_mass_ratio = 1.5*0.66 #TODO (update)check exact hexane ratio  from the refer[ppt] assume 3:1 v/w for 1 Kg 3 L of hexane required and at 25 °C density of hexane is 0.66 Kg/L thus the solvent ratio from the formula--> solvent required in Kg= feed mass*3L/Kg*density of hexane
@@ -35,7 +36,7 @@ residual_oil_in_cake = 0.01
 # Wet-cake hexane holdup (SolventExtraction.solvent_mass_fraction_in_cake); set None to disable.
 solvent_mass_frac_in_cake = 0.30
 #TODO temp set is 300 ° k for inlet covercress but later update from 110 C to 300 K by setting heat utility
-total_feed = 100_00.0          # kg/hr total at gate
+total_feed = 13_110.0          # kg/hr total at gate
 
 feed = bst.Stream(
     'flake_feed',
@@ -51,7 +52,7 @@ lipids = (
      'PL', 'Phospholipid',
      'FFA', 'OleicAcid',
      'MAG', 'MonoOlein', 'DAG', 'DiOlein', 'TAG', 'TriOlein','Tristearin',
-     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn', 'SSS'
+     'LinoleicAcid', 'LinolenicAcid','Stericacid','OOO', 'LLL', 'LnLnLn', 'SSS','NHP'
  )
 
 def screw_press_permeate(chemicals):
