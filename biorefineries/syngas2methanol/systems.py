@@ -19,7 +19,7 @@ import biosteam as bst
 from . import units
 from .settings import (
     POME_flow, EFB_flow, EFB_moisture, steam_to_biogas,
-    EFB_price, methanol_price,
+    EFB_price, methanol_price, steam_GWP,
 )
 bst.IsentropicTurbine.ticket_name = 'K'
 
@@ -117,6 +117,7 @@ def create_POME_to_syngas_system(ins, outs):
     POME, steam = ins
     syngas, digestate, condensate = outs
     if POME.isempty(): set_POME_composition(POME)
+    steam.set_CF('GWP', steam_GWP)
     digester = units.AnaerobicDigester(
         ins=POME, outs=['biogas', digestate],
     )
@@ -176,7 +177,7 @@ def create_methanol_synthesis_system(ins, outs):
     Create a system that converts syngas into crude methanol (methanol and
     water) in a methanol synthesis loop. A turbine recovers power from the
     high pressure effluent before a flash. The gas left after methanol
-    condensation (mostly CO2) is purged.
+    condensation (mostly CO2) is flared.
 
     """
     crude_methanol, purge_gas = outs
@@ -189,7 +190,7 @@ def create_methanol_synthesis_system(ins, outs):
         eta=0.80, # Isentropic efficiency (assumed)
         efficiency=0.95, # Generator efficiency (assumed)
     )
-    bst.Flash(ins=turbine-0, outs=[purge_gas, crude_methanol], T=313.15, P=flash_pressure)
+    bst.Flash(ins=turbine-0, outs=[purge_gas, crude_methanol], V=0.27, P=flash_pressure)
 
 @bst.SystemFactory(
     ID='syngas2methanol_sys',
@@ -218,7 +219,7 @@ def create_system(ins, outs, EFB=True):
     >>> sys.simulate()
     >>> crude_methanol = sys.flowsheet.stream.crude_methanol
     >>> round(crude_methanol.imass['Methanol']) # kg/hr
-    1938
+    2142
 
     """
     POME, steam = ins

@@ -7,7 +7,7 @@
 # for license details.
 """
 Process model of the conversion of palm oil mill sidestreams to crude methanol
-for preliminary techno-economic analysis.
+for preliminary techno-economic analysis and life cycle assessment.
 
 References
 ----------
@@ -28,7 +28,7 @@ from biorefineries.tea import create_cellulosic_ethanol_tea
 from .property_package import create_thermo
 from .settings import (
     load_settings, operating_hours, electricity_price, EFB_price, EFB_moisture,
-    SGD_to_USD, operator_salary,
+    SGD_to_USD, operator_salary, CO2_per_carbon,
 )
 from .systems import create_system, set_POME_composition, set_EFB_composition
 
@@ -126,6 +126,22 @@ class Biorefinery(bst.ProcessModel):
         else:
             tea.labor_cost = operators(0, 9) * operator_salary
         tea.labor_burden = 0.25 # Laboratory costs (25% of operating labor) [1]
+        # The carbon in the feedstocks is credited as CO2 taken up. All carbon
+        # leaving the plant is emitted as CO2 (the purge gas is flared),
+        # except for the carbon in crude methanol and in biochar (used as
+        # fertilizer, with all of its carbon captured).
+        feeds = system.feeds
+        emissions = [i for i in system.products if i.ID not in ('crude_methanol', 'biochar')]
+        system.define_process_impact(
+            'GWP', name='Credited biogenic carbon', basis='kg',
+            inventory=lambda: CO2_per_carbon * sum([i.get_atomic_flow('C') for i in feeds]) * operating_hours, # kg CO2 / yr
+            CF=-1.,
+        )
+        system.define_process_impact(
+            'GWP', name='Direct emissions', basis='kg',
+            inventory=lambda: CO2_per_carbon * sum([i.get_atomic_flow('C') for i in emissions]) * operating_hours, # kg CO2 / yr
+            CF=1.,
+        )
         model = bst.Model(system)
         parameter = model.parameter
         indicator = model.indicator
@@ -201,5 +217,9 @@ class Biorefinery(bst.ProcessModel):
         @indicator(units='%')
         def IRR():
             return tea.solve_IRR()
+
+        @indicator(units='kg*CO2e/kg')
+        def GWP():
+            return system.get_product_impact(self.crude_methanol, 'GWP') # kg CO2e / kg crude methanol
 
         return model

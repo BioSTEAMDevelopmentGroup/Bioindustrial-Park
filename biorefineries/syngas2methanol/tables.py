@@ -23,6 +23,7 @@ __all__ = (
     'save_system_report',
     'save_feedstock_composition',
     'save_detailed_expenditure_tables',
+    'save_detailed_life_cycle_tables',
     'save_water_material_balance_table',
 )
 
@@ -38,6 +39,7 @@ def save_all_tables():
     save_system_report()
     save_feedstock_composition()
     save_detailed_expenditure_tables()
+    save_detailed_life_cycle_tables()
     save_water_material_balance_table()
 
 def save_feedstock_composition():
@@ -79,6 +81,26 @@ def save_detailed_expenditure_tables(sigfigs=3):
         'CAPEX': capex_table(teas, names, monetary_units=monetary_units),
     }
     tables['FOC'].loc['Labor burden', 'Notes'] = f'{teas[0].labor_burden:.0%} of labor salary (laboratory)'
+    for key, table in tables.items():
+        values = array_roundsigfigs(table.to_numpy(copy=True), sigfigs=sigfigs, inplace=True)
+        for i, column in enumerate(table):
+            table[column] = values[:, i]
+        table.to_excel(writer, sheet_name=key)
+    writer.close()
+    return tables
+
+def save_detailed_life_cycle_tables(sigfigs=3):
+    file = os.path.join(folder, 'life_cycle.xlsx')
+    writer = pd.ExcelWriter(file)
+    biorefineries = [s2m.Biorefinery(EFB=EFB) for EFB in scenarios.values()]
+    systems = [i.system for i in biorefineries]
+    products = [i.crude_methanol for i in biorefineries]
+    names = [*scenarios]
+    tables = {
+        'Inventory': bst.report.lca_inventory_table(systems, 'GWP', products, system_names=names),
+        'Characterization factors': bst.report.lca_characterization_factor_table(systems, 'GWP'),
+        'GWP contributions': bst.report.lca_displacement_allocation_table(systems, 'GWP', products, system_names=names),
+    }
     for key, table in tables.items():
         values = array_roundsigfigs(table.to_numpy(copy=True), sigfigs=sigfigs, inplace=True)
         for i, column in enumerate(table):
